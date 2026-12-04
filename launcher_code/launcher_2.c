@@ -1,4 +1,4 @@
-#include <windows.h>
+﻿#include <windows.h>
 #include <commctrl.h>
 #include <wininet.h>
 #include <winternl.h>
@@ -11,7 +11,7 @@
 #pragma comment(lib, "wininet.lib")
 
 #ifndef APP_VERSION_STR
-#define APP_VERSION_STR L"1.2"
+#define APP_VERSION_STR L"2612:1"
 #endif
 
 // ============================================================
@@ -64,15 +64,16 @@
 #define ID_SEARCH_CLOSE    2005
 #define ID_SEARCH_PROGRESS 2006
 
-#define ID_SET_COMBO_LANG  3001
-#define ID_SET_BTN_REPO    3002
-#define ID_SET_BTN_LOCAL_EXE 3009
-#define ID_SET_BTN_LOGS    3003
-#define ID_SET_BTN_DBGLOG  3004
-#define ID_SET_BTN_UPDATE  3005
-#define ID_SET_BTN_ABOUT   3006
-#define ID_SET_BTN_CLOSE   3007
-#define ID_SET_LBL_LANG    3008
+#define ID_SET_COMBO_LANG      3001
+#define ID_SET_BTN_REPO        3002
+#define ID_SET_BTN_LOCAL_EXE   3009
+#define ID_SET_BTN_LOGS        3003
+#define ID_SET_BTN_DBGLOG      3004
+#define ID_SET_BTN_UPDATE      3005
+#define ID_SET_BTN_ABOUT       3006
+#define ID_SET_BTN_CLOSE       3007
+#define ID_SET_LBL_LANG        3008
+#define ID_SET_CHK_AGREEMENTS  3010
 
 #define WM_APP_SEARCH_DONE (WM_APP + 1)
 #define WM_APP_UPDATE_DONE (WM_APP + 2)
@@ -104,6 +105,7 @@ typedef struct {
     const wchar_t* statusUpdLaunchErr;
     const wchar_t* setTitle;
     const wchar_t* setLangLabel;
+    const wchar_t* setChkAgreements;
     const wchar_t* setBtnUpdate;
     const wchar_t* setBtnAbout;
     const wchar_t* setBtnClose;
@@ -118,6 +120,8 @@ typedef struct {
     const wchar_t* msgBusyText;
     const wchar_t* msgWarnTitle;
     const wchar_t* msgNoApps;
+    const wchar_t* msgAgreementsRequiredTitle;
+    const wchar_t* msgAgreementsRequiredText;
     const wchar_t* msgLogsTitle;
     const wchar_t* msgNoLogs;
     const wchar_t* msgNoDebugLog;
@@ -164,12 +168,13 @@ static const LangPack g_Lang[2] = {
         L"Ошибка запуска обновления",
         L"Настройки",
         L"Язык интерфейса:",
+        L"Соглашения источников (msstore)",
         L"Проверить обновления",
         L"О программе",
         L"Закрыть",
         L"О программе",
         L"WinGET Launcher\nУстановленная версия: %ls\n\nГрафическая оболочка для пакетного менеджера Windows (winget).",
-        L"Поиск приложений в winget",
+        L"Поиск приложений в winget и msstore",
         L"Найти",
         L"Программа",
         L"Добавить в репозиторий",
@@ -178,11 +183,13 @@ static const LangPack g_Lang[2] = {
         L"Установка уже выполняется.",
         L"Внимание",
         L"Не отмечено ни одного приложения.",
+        L"Требуется согласие на источники winget",
+        L"Пункт «Соглашения источников (msstore)» не включён.\n\nОткройте «Настройки» и поставьте галочку напротив соглашения на использование источников winget/msstore перед первым поиском или установкой.",
         L"Логи",
         L"Папка logs ещё не создана.",
         L"Файл полного лога debug.log ещё не создан.",
         L"Ошибка",
-        L"Файл repositories.txt не найден.",
+        L"Файл repositories_2612.txt не найден.",
         L"Подтверждение",
         L"Установка ещё идёт. Прервать и выйти?",
         L"Неподдерживаемая версия Windows",
@@ -193,9 +200,9 @@ static const LangPack g_Lang[2] = {
         L"Доступна новая версия!\n\nТекущая: %ls\nНовая:   %ls\n\nЛаунчер будет закрыт, а обновление продолжит\nsetup.exe с ключом -update.\n\nПродолжить?",
         L"Выберите программу в списке.",
         L"Информация",
-        L"Этот пакет уже есть в repositories.txt",
+        L"Этот пакет уже есть в repositories_2612.txt",
         L"Успех",
-        L"Добавлено:\n%ls|%ls"
+        L"Добавлено:\n%ls|%ls|%ls"
     },
     // 1: EN
     {
@@ -222,12 +229,13 @@ static const LangPack g_Lang[2] = {
         L"Failed to launch updater",
         L"Settings",
         L"Interface language:",
+        L"Source agreements (msstore)",
         L"Check for updates",
         L"About",
         L"Close",
         L"About",
         L"WinGET Launcher\nInstalled version: %ls\n\nGUI wrapper for Windows Package Manager (winget).",
-        L"Search applications in winget",
+        L"Search applications in winget & msstore",
         L"Search",
         L"Application",
         L"Add to repository",
@@ -236,11 +244,13 @@ static const LangPack g_Lang[2] = {
         L"Installation is already in progress.",
         L"Warning",
         L"No applications selected.",
+        L"Winget source agreements required",
+        L"\"Source agreements (msstore)\" is not enabled.\n\nOpen \"Settings\" and check the winget/msstore source agreements option before searching or installing applications.",
         L"Logs",
         L"The logs folder has not been created yet.",
         L"Debug log file (debug.log) has not been created yet.",
         L"Error",
-        L"File repositories.txt not found.",
+        L"File repositories_2612.txt not found.",
         L"Confirmation",
         L"Installation is still running. Abort and exit?",
         L"Unsupported Windows version",
@@ -251,9 +261,9 @@ static const LangPack g_Lang[2] = {
         L"A new version is available!\n\nCurrent: %ls\nNew:     %ls\n\nThe launcher will close and setup.exe -update\nwill continue the update.\n\nContinue?",
         L"Please select an application from the list.",
         L"Information",
-        L"This package is already in repositories.txt",
+        L"This package is already in repositories_2612.txt",
         L"Success",
-        L"Added:\n%ls|%ls"
+        L"Added:\n%ls|%ls|%ls"
     }
 };
 
@@ -306,11 +316,19 @@ static volatile LONG g_SearchRunning = 0;
 static HWND g_hSettingsWnd  = NULL;
 static volatile LONG g_UpdateRunning = 0;
 
-// Debug mode & logging
+static BOOL g_AcceptSourceAgreements = FALSE;
+
 static BOOL g_DebugMode = FALSE;
 static CRITICAL_SECTION g_DebugCs;
 static BOOL g_DebugCsInit = FALSE;
 static wchar_t g_DebugLogPath[MAX_PATH] = {0};
+
+// ============================================================
+// Forward declarations
+// ============================================================
+static void DebugLog(const wchar_t* category, const wchar_t* fmt, ...);
+static void AppendOutput(const wchar_t* text);
+static void ParseWingetLine(const wchar_t* line);
 
 // ============================================================
 // Path Utilities
@@ -333,10 +351,17 @@ static BOOL GetBatPath(wchar_t* out, size_t cch) {
     return TRUE;
 }
 
-static BOOL GetRepoPath(wchar_t* out, size_t cch) {
+static BOOL GetLegacyRepoPath(wchar_t* out, size_t cch) {
     wchar_t dir[MAX_PATH];
     if (!GetExeDir(dir, MAX_PATH)) return FALSE;
     _snwprintf(out, cch, L"%ssource\\repositories.txt", dir);
+    return TRUE;
+}
+
+static BOOL GetRepoPath(wchar_t* out, size_t cch) {
+    wchar_t dir[MAX_PATH];
+    if (!GetExeDir(dir, MAX_PATH)) return FALSE;
+    _snwprintf(out, cch, L"%ssource\\repositories_2612.txt", dir);
     return TRUE;
 }
 
@@ -359,6 +384,46 @@ static BOOL GetVersionPath(wchar_t* out, size_t cch) {
     if (!GetExeDir(dir, MAX_PATH)) return FALSE;
     _snwprintf(out, cch, L"%sversion.txt", dir);
     return TRUE;
+}
+
+static BOOL GetSettingsIniPath(wchar_t* out, size_t cch) {
+    wchar_t dir[MAX_PATH];
+    if (!GetExeDir(dir, MAX_PATH)) return FALSE;
+    _snwprintf(out, cch, L"%ssource\\settings.ini", dir);
+    return TRUE;
+}
+
+// ============================================================
+// Settings Persistence (source\settings.ini)
+// ============================================================
+static void LoadLauncherSettings(void) {
+    wchar_t iniPath[MAX_PATH];
+    if (!GetSettingsIniPath(iniPath, MAX_PATH)) return;
+
+    UINT agree = GetPrivateProfileIntW(L"General", L"AcceptSourceAgreements", 0, iniPath);
+    g_AcceptSourceAgreements = (agree != 0);
+
+    UINT lang = GetPrivateProfileIntW(L"General", L"Language", 0, iniPath);
+    if (lang <= 1) g_LangIdx = (int)lang;
+}
+
+static void SaveLauncherSettings(void) {
+    wchar_t dir[MAX_PATH];
+    if (GetExeDir(dir, MAX_PATH)) {
+        wchar_t srcDir[MAX_PATH];
+        _snwprintf(srcDir, MAX_PATH, L"%ssource", dir);
+        CreateDirectoryW(srcDir, NULL);
+    }
+
+    wchar_t iniPath[MAX_PATH];
+    if (!GetSettingsIniPath(iniPath, MAX_PATH)) return;
+
+    WritePrivateProfileStringW(L"General", L"AcceptSourceAgreements",
+                               g_AcceptSourceAgreements ? L"1" : L"0", iniPath);
+
+    wchar_t langBuf[8];
+    _snwprintf(langBuf, 8, L"%d", g_LangIdx);
+    WritePrivateProfileStringW(L"General", L"Language", langBuf, iniPath);
 }
 
 // ============================================================
@@ -423,24 +488,76 @@ static void DebugLog(const wchar_t* category, const wchar_t* fmt, ...) {
     }
 }
 
-static void DebugLogRawScriptOutput(const char* sourceTag, const char* oemText) {
-    if (!g_DebugMode || !g_DebugLogPath[0] || !oemText || !*oemText) return;
+// ============================================================
+// Console Text Decoding (UTF-8 with fallback to OEM)
+// ============================================================
+static wchar_t* DecodeConsoleTextToWide(const char* text) {
+    if (!text) return NULL;
 
-    int wlen = MultiByteToWideChar(CP_OEMCP, 0, oemText, -1, NULL, 0);
-    if (wlen <= 0) return;
-    wchar_t* wbuf = (wchar_t*)malloc(wlen * sizeof(wchar_t));
+    const unsigned char* u = (const unsigned char*)text;
+    if (u[0] == 0xEF && u[1] == 0xBB && u[2] == 0xBF) {
+        text += 3;
+    }
+
+    if (*text == '\0') {
+        return (wchar_t*)calloc(1, sizeof(wchar_t));
+    }
+
+    int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, NULL, 0);
+    UINT cp = CP_UTF8;
+    DWORD flags = MB_ERR_INVALID_CHARS;
+
+    if (wlen <= 0) {
+        cp = CP_OEMCP;
+        flags = 0;
+        wlen = MultiByteToWideChar(cp, flags, text, -1, NULL, 0);
+        if (wlen <= 0) return NULL;
+    }
+
+    wchar_t* wbuf = (wchar_t*)malloc((size_t)wlen * sizeof(wchar_t));
+    if (!wbuf) return NULL;
+
+    if (MultiByteToWideChar(cp, flags, text, -1, wbuf, wlen) <= 0) {
+        free(wbuf);
+        return NULL;
+    }
+    return wbuf;
+}
+
+static void DebugLogRawScriptOutput(const char* sourceTag, const char* rawText) {
+    if (!g_DebugMode || !g_DebugLogPath[0] || !rawText || !*rawText) return;
+
+    wchar_t* wbuf = DecodeConsoleTextToWide(rawText);
     if (!wbuf) return;
-    MultiByteToWideChar(CP_OEMCP, 0, oemText, -1, wbuf, wlen);
+
+    wchar_t wTag[64] = {0};
+    MultiByteToWideChar(CP_ACP, 0, sourceTag, -1, wTag, 64);
 
     wchar_t* ctx = NULL;
     wchar_t* line = wcstok_s(wbuf, L"\r\n", &ctx);
     while (line) {
         if (*line) {
-            wchar_t wTag[64] = {0};
-            MultiByteToWideChar(CP_ACP, 0, sourceTag, -1, wTag, 64);
             DebugLog(wTag, L"%ls", line);
         }
         line = wcstok_s(NULL, L"\r\n", &ctx);
+    }
+    free(wbuf);
+}
+
+static void AppendOutputA(const char* text) {
+    if (!text) return;
+    DebugLogRawScriptOutput("BAT_STDOUT", text);
+
+    wchar_t* wbuf = DecodeConsoleTextToWide(text);
+    if (!wbuf) return;
+
+    AppendOutput(wbuf);
+
+    wchar_t* ctx = NULL;
+    wchar_t* nl = wcstok_s(wbuf, L"\r\n", &ctx);
+    while (nl) {
+        ParseWingetLine(nl);
+        nl = wcstok_s(NULL, L"\r\n", &ctx);
     }
     free(wbuf);
 }
@@ -467,6 +584,7 @@ static void EnableButtons(BOOL enable) {
     EnableWindow(g_hBtnSearch, enable);
     EnableWindow(g_hList, enable);
     if (g_hSettingsWnd) {
+        EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_CHK_AGREEMENTS), enable);
         EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_BTN_REPO), enable);
         EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_BTN_LOCAL_EXE), enable);
         EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_BTN_LOGS), enable);
@@ -479,6 +597,145 @@ static void ListView_GetItemTextW_Helper(HWND hList, int iItem, int iSubItem, wc
     lvi.cchTextMax = cchTextMax;
     lvi.pszText = outText;
     SendMessageW(hList, LVM_GETITEMTEXTW, (WPARAM)iItem, (LPARAM)&lvi);
+}
+
+static void TrimWide(wchar_t* s) {
+    if (!s) return;
+    wchar_t* p = s;
+    while (*p == L' ' || *p == L'\t' || *p == L'\r' || *p == L'\n') p++;
+    if (p != s) memmove(s, p, (wcslen(p) + 1) * sizeof(wchar_t));
+    size_t len = wcslen(s);
+    while (len > 0 && (s[len - 1] == L' ' || s[len - 1] == L'\t' ||
+                       s[len - 1] == L'\r' || s[len - 1] == L'\n')) {
+        s[--len] = L'\0';
+    }
+}
+
+static void NormalizeSourceNameW(const wchar_t* rawSrc, wchar_t* outSrc, size_t cch) {
+    if (!rawSrc || !*rawSrc) {
+        wcsncpy(outSrc, L"winget", cch);
+        outSrc[cch - 1] = L'\0';
+        return;
+    }
+    if (_wcsicmp(rawSrc, L"msstore") == 0) {
+        wcsncpy(outSrc, L"msstore", cch);
+    } else {
+        wcsncpy(outSrc, L"winget", cch);
+    }
+    outSrc[cch - 1] = L'\0';
+}
+
+// ============================================================
+// Repository migration: repositories.txt -> repositories_2612.txt
+// ============================================================
+static void EnsureRepo2612Migrated(void) {
+    wchar_t oldPath[MAX_PATH] = {0};
+    wchar_t newPath[MAX_PATH] = {0};
+    if (!GetLegacyRepoPath(oldPath, MAX_PATH) || !GetRepoPath(newPath, MAX_PATH)) return;
+
+    if (GetFileAttributesW(newPath) != INVALID_FILE_ATTRIBUTES) {
+        DebugLog(L"REPO_MIGRATE", L"repositories_2612.txt already exists: %ls", newPath);
+        return;
+    }
+    if (GetFileAttributesW(oldPath) == INVALID_FILE_ATTRIBUTES) {
+        DebugLog(L"REPO_MIGRATE", L"Legacy repositories.txt not found at: %ls", oldPath);
+        return;
+    }
+
+    FILE* fpIn = _wfopen(oldPath, L"rb");
+    if (!fpIn) {
+        DebugLog(L"REPO_MIGRATE", L"Failed to open legacy repository: %ls", oldPath);
+        return;
+    }
+
+    fseek(fpIn, 0, SEEK_END);
+    long sz = ftell(fpIn);
+    rewind(fpIn);
+    if (sz <= 0 || sz > 4 * 1024 * 1024) {
+        fclose(fpIn);
+        DebugLog(L"REPO_MIGRATE", L"Invalid legacy repository size: %ld", sz);
+        return;
+    }
+
+    char* buf = (char*)malloc((size_t)sz + 1);
+    if (!buf) {
+        fclose(fpIn);
+        return;
+    }
+    size_t readBytes = fread(buf, 1, (size_t)sz, fpIn);
+    fclose(fpIn);
+    buf[readBytes] = '\0';
+
+    char* p = buf;
+    if (readBytes >= 3 &&
+        (unsigned char)p[0] == 0xEF &&
+        (unsigned char)p[1] == 0xBB &&
+        (unsigned char)p[2] == 0xBF) {
+        p += 3;
+    }
+
+    FILE* fpOut = _wfopen(newPath, L"wb");
+    if (!fpOut) {
+        free(buf);
+        DebugLog(L"REPO_MIGRATE", L"Failed to create repositories_2612.txt: %ls", newPath);
+        return;
+    }
+
+    const unsigned char bom[3] = { 0xEF, 0xBB, 0xBF };
+    fwrite(bom, 1, 3, fpOut);
+
+    int convertedCount = 0;
+    char* line = p;
+    while (*line) {
+        char* eol = strpbrk(line, "\r\n");
+        if (eol) *eol = '\0';
+
+        char trimmed[1024];
+        strncpy(trimmed, line, sizeof(trimmed) - 1);
+        trimmed[sizeof(trimmed) - 1] = '\0';
+
+        char* s = trimmed;
+        while (*s == ' ' || *s == '\t') s++;
+        size_t len = strlen(s);
+        while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t')) {
+            s[--len] = '\0';
+        }
+
+        if (len == 0 || s[0] == '#') {
+            fprintf(fpOut, "%s\r\n", s);
+        } else if (s[0] == '[') {
+            fprintf(fpOut, "%s\r\n", s);
+        } else {
+            char* bar1 = strchr(s, '|');
+            if (!bar1) {
+                const char* src = (_stricmp(s, "9NMPJ99VJBWV") == 0) ? "msstore" : "winget";
+                fprintf(fpOut, "%s|%s|%s\r\n", s, src, s);
+                convertedCount++;
+            } else {
+                *bar1 = '\0';
+                char* rest = bar1 + 1;
+                char* bar2 = strchr(rest, '|');
+
+                if (bar2) {
+                    *bar2 = '\0';
+                    const char* src = (_stricmp(s, "9NMPJ99VJBWV") == 0) ? "msstore" : rest;
+                    fprintf(fpOut, "%s|%s|%s\r\n", s, src, bar2 + 1);
+                } else {
+                    const char* src = (_stricmp(s, "9NMPJ99VJBWV") == 0) ? "msstore" : "winget";
+                    fprintf(fpOut, "%s|%s|%s\r\n", s, src, rest);
+                }
+                convertedCount++;
+            }
+        }
+
+        if (!eol) break;
+        line = eol + 1;
+        if (*eol == '\r' && *line == '\n') line++;
+    }
+
+    fclose(fpOut);
+    free(buf);
+    DebugLog(L"REPO_MIGRATE", L"Migrated %d entries to %ls", convertedCount, newPath);
 }
 
 // ============================================================
@@ -559,7 +816,7 @@ static BOOL IsWingetInstalled(void) {
 static BOOL DownloadToStringW(const wchar_t* url, wchar_t* out, size_t outCch) {
     DebugLog(L"NET", L"Downloading URL: %ls", url);
     HINTERNET hNet = NULL, hUrl = NULL;
-    hNet = InternetOpenW(L"WinGETLauncher/1.2", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    hNet = InternetOpenW(L"WinGETLauncher/2612", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
     if (!hNet) {
         DebugLog(L"NET", L"InternetOpenW failed, err=%lu", GetLastError());
         return FALSE;
@@ -642,7 +899,7 @@ static BOOL ReadLocalVersion(wchar_t* out, size_t cch) {
                     } else {
                         MultiByteToWideChar(CP_ACP, 0, p, -1, out, (int)cch);
                     }
-                    DebugLog(L"VERSION", L"Read from version.txt: '%ls'", out);
+                    DebugLog(L"VERSION", L"Read from version.txt (%ls): '%ls'", path, out);
                     return TRUE;
                 }
             } else {
@@ -654,6 +911,21 @@ static BOOL ReadLocalVersion(wchar_t* out, size_t cch) {
     out[cch - 1] = L'\0';
     DebugLog(L"VERSION", L"Using embedded APP_VERSION_STR: '%ls'", out);
     return TRUE;
+}
+
+static int CompareBuildVersion(const wchar_t* v1, const wchar_t* v2) {
+    int maj1 = 0, min1 = 0;
+    int maj2 = 0, min2 = 0;
+
+    int parsed1 = swscanf(v1 ? v1 : L"", L"%d:%d", &maj1, &min1);
+    int parsed2 = swscanf(v2 ? v2 : L"", L"%d:%d", &maj2, &min2);
+
+    if (parsed1 >= 1 && parsed2 >= 1) {
+        if (maj1 != maj2) return (maj1 > maj2) ? 1 : -1;
+        if (min1 != min2) return (min1 > min2) ? 1 : -1;
+        return 0;
+    }
+    return wcscmp(v1 ? v1 : L"", v2 ? v2 : L"");
 }
 
 // ============================================================
@@ -673,10 +945,12 @@ static DWORD WINAPI UpdateThread(LPVOID param) {
         return 0;
     }
 
-    DebugLog(L"UPDATE", L"Compare versions: local='%ls' vs remote='%ls'", localVer, remoteVer);
+    int cmp = CompareBuildVersion(remoteVer, localVer);
+    DebugLog(L"UPDATE", L"Compare versions: local='%ls' vs remote='%ls' (cmp=%d)",
+             localVer, remoteVer, cmp);
 
-    if (wcscmp(remoteVer, localVer) == 0) {
-        DebugLog(L"UPDATE", L"Already up-to-date.");
+    if (cmp <= 0) {
+        DebugLog(L"UPDATE", L"Local version is up-to-date or newer.");
         PostMessageW(g_hWnd, WM_APP_UPDATE_DONE, 2, 0);
         return 0;
     }
@@ -747,6 +1021,7 @@ static void CheckForUpdates(void) {
 static void ApplyLanguage(int idx) {
     if (idx < 0 || idx > 1) return;
     g_LangIdx = idx;
+    SaveLauncherSettings();
     DebugLog(L"UI", L"Language switched to index %d (%ls)", idx, idx == 0 ? L"RU" : L"EN");
     const LangPack* L = &g_Lang[g_LangIdx];
 
@@ -770,6 +1045,7 @@ static void ApplyLanguage(int idx) {
     if (g_hSettingsWnd) {
         SetWindowTextW(g_hSettingsWnd, L->setTitle);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_LBL_LANG, L->setLangLabel);
+        SetDlgItemTextW(g_hSettingsWnd, ID_SET_CHK_AGREEMENTS, L->setChkAgreements);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_BTN_REPO, L->btnOpenRepo);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_BTN_LOCAL_EXE, L->btnLocalExe);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_BTN_LOGS, L->btnLogs);
@@ -826,28 +1102,25 @@ static void ParseWingetLine(const wchar_t* line) {
     }
 }
 
-static void AppendOutputA(const char* text) {
-    if (!text) return;
-    DebugLogRawScriptOutput("BAT_STDOUT", text);
-
-    int wlen = MultiByteToWideChar(CP_OEMCP, 0, text, -1, NULL, 0);
-    if (wlen <= 0) return;
-    wchar_t* wbuf = (wchar_t*)malloc(wlen * sizeof(wchar_t));
-    if (!wbuf) return;
-    MultiByteToWideChar(CP_OEMCP, 0, text, -1, wbuf, wlen);
-    AppendOutput(wbuf);
-
-    wchar_t* ctx = NULL;
-    wchar_t* nl = wcstok_s(wbuf, L"\r\n", &ctx);
-    while (nl) { ParseWingetLine(nl); nl = wcstok_s(NULL, L"\r\n", &ctx); }
-    free(wbuf);
+// ============================================================
+// Repository parser (supports ID|source|Name and ID|Name)
+// ============================================================
+static void Utf8OrAnsiToWide(const char* src, wchar_t* dst, size_t cch) {
+    if (!src || !*src) {
+        dst[0] = L'\0';
+        return;
+    }
+    int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, src, -1, NULL, 0);
+    if (wlen > 0) {
+        MultiByteToWideChar(CP_UTF8, 0, src, -1, dst, (int)cch);
+    } else {
+        MultiByteToWideChar(CP_ACP, 0, src, -1, dst, (int)cch);
+    }
 }
 
-// ============================================================
-// Repository parser
-// ============================================================
 static int ReadRepoLine(FILE* f, wchar_t* out_id, size_t id_cch,
-                                   wchar_t* out_name, size_t name_cch) {
+                        wchar_t* out_src, size_t src_cch,
+                        wchar_t* out_name, size_t name_cch) {
     char line[512];
     while (fgets(line, sizeof(line), f)) {
         char* p = line;
@@ -872,8 +1145,9 @@ static int ReadRepoLine(FILE* f, wchar_t* out_id, size_t id_cch,
                 while (ce > cat && (ce[-1] == ' ' || ce[-1] == '\t')) *(--ce) = '\0';
 
                 if (*cat != '\0') {
-                    int wlen = MultiByteToWideChar(CP_UTF8, 0, cat, -1, out_name, (int)name_cch);
-                    if (wlen <= 0) wlen = MultiByteToWideChar(CP_ACP, 0, cat, -1, out_name, (int)name_cch);
+                    Utf8OrAnsiToWide(cat, out_name, name_cch);
+                    out_id[0] = L'\0';
+                    out_src[0] = L'\0';
                     return 2;
                 }
             }
@@ -882,34 +1156,51 @@ static int ReadRepoLine(FILE* f, wchar_t* out_id, size_t id_cch,
 
         char* part1 = p;
         char* part2 = NULL;
+        char* part3 = NULL;
 
         char* bar1 = strchr(p, '|');
         if (bar1) {
             *bar1 = '\0';
             part2 = bar1 + 1;
             char* bar2 = strchr(part2, '|');
-            if (bar2) *bar2 = '\0';
+            if (bar2) {
+                *bar2 = '\0';
+                part3 = bar2 + 1;
+                char* bar3 = strchr(part3, '|');
+                if (bar3) *bar3 = '\0';
+            }
         }
 
-        #define TRIM(s) do { \
+        #define TRIM_A(s) do { \
             while (*(s) == ' ' || *(s) == '\t') (s)++; \
             char* _e = (s) + strlen(s); \
             while (_e > (s) && (_e[-1] == ' ' || _e[-1] == '\t')) *(--_e) = '\0'; \
         } while(0)
 
-        TRIM(part1);
-        if (part2) TRIM(part2);
+        TRIM_A(part1);
+        if (part2) TRIM_A(part2);
+        if (part3) TRIM_A(part3);
         if (*part1 == '\0') continue;
 
-        int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, part1, -1, NULL, 0);
-        if (wlen > 0) MultiByteToWideChar(CP_UTF8, 0, part1, -1, out_id, (int)id_cch);
-        else          MultiByteToWideChar(CP_ACP, 0, part1, -1, out_id, (int)id_cch);
+        Utf8OrAnsiToWide(part1, out_id, id_cch);
 
-        if (part2 && *part2 != '\0') {
-            wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, part2, -1, NULL, 0);
-            if (wlen > 0) MultiByteToWideChar(CP_UTF8, 0, part2, -1, out_name, (int)name_cch);
-            else          MultiByteToWideChar(CP_ACP, 0, part2, -1, out_name, (int)name_cch);
+        if (part3 && *part3 != '\0') {
+            wchar_t wRawSrc[64] = {0};
+            Utf8OrAnsiToWide(part2, wRawSrc, 64);
+            NormalizeSourceNameW(wRawSrc, out_src, src_cch);
+            Utf8OrAnsiToWide(part3, out_name, name_cch);
+        } else if (part2 && *part2 != '\0') {
+            if (_stricmp(part2, "msstore") == 0 || _stricmp(part2, "winget") == 0) {
+                NormalizeSourceNameW(L"winget", out_src, src_cch);
+                if (_stricmp(part2, "msstore") == 0) NormalizeSourceNameW(L"msstore", out_src, src_cch);
+                wcsncpy(out_name, out_id, name_cch);
+                out_name[name_cch - 1] = L'\0';
+            } else {
+                NormalizeSourceNameW(L"winget", out_src, src_cch);
+                Utf8OrAnsiToWide(part2, out_name, name_cch);
+            }
         } else {
+            NormalizeSourceNameW(L"winget", out_src, src_cch);
             wcsncpy(out_name, out_id, name_cch);
             out_name[name_cch - 1] = L'\0';
         }
@@ -922,14 +1213,16 @@ static int ReadRepoLine(FILE* f, wchar_t* out_id, size_t id_cch,
 // LoadRepository
 // ============================================================
 static void LoadRepository(void) {
+    EnsureRepo2612Migrated();
+
     wchar_t repoPath[MAX_PATH];
     if (!GetRepoPath(repoPath, MAX_PATH)) return;
     DebugLog(L"REPO", L"Loading repository from: %ls", repoPath);
 
     FILE* f = _wfopen(repoPath, L"rb");
     if (!f) {
-        DebugLog(L"REPO", L"Failed to open repositories.txt!");
-        AppendOutput(L"[ERROR] Cannot open source\\repositories.txt\r\n");
+        DebugLog(L"REPO", L"Failed to open repositories_2612.txt!");
+        AppendOutput(L"[ERROR] Cannot open source\\repositories_2612.txt\r\n");
         SetStatus(g_Lang[g_LangIdx].statusRepoNotFound);
         return;
     }
@@ -942,12 +1235,12 @@ static void LoadRepository(void) {
 
     SendMessageW(g_hList, LVM_DELETEALLITEMS, 0, 0);
 
-    wchar_t w_id[256], w_name[256];
+    wchar_t w_id[256], w_src[64], w_name[256];
     int idx = 0;
     int skipped = 0;
     int rc;
 
-    while ((rc = ReadRepoLine(f, w_id, 256, w_name, 256)) != 0) {
+    while ((rc = ReadRepoLine(f, w_id, 256, w_src, 64, w_name, 256)) != 0) {
         if (rc == 2) {
             wchar_t header[300];
             _snwprintf(header, 300, L"── %ls ──", w_name);
@@ -964,6 +1257,12 @@ static void LoadRepository(void) {
             sub1.iItem = row; sub1.iSubItem = 1;
             sub1.pszText = L"";
             SendMessageW(g_hList, LVM_SETITEMW, 0, (LPARAM)&sub1);
+
+            LVITEMW sub2 = {0};
+            sub2.mask = LVIF_TEXT;
+            sub2.iItem = row; sub2.iSubItem = 2;
+            sub2.pszText = L"";
+            SendMessageW(g_hList, LVM_SETITEMW, 0, (LPARAM)&sub2);
 
             ListView_SetCheckState(g_hList, row, FALSE);
             DebugLog(L"REPO", L"Category header [%d]: '%ls'", idx, w_name);
@@ -986,8 +1285,14 @@ static void LoadRepository(void) {
         sub1.pszText = w_id;
         SendMessageW(g_hList, LVM_SETITEMW, 0, (LPARAM)&sub1);
 
+        LVITEMW sub2 = {0};
+        sub2.mask = LVIF_TEXT;
+        sub2.iItem = row; sub2.iSubItem = 2;
+        sub2.pszText = w_src;
+        SendMessageW(g_hList, LVM_SETITEMW, 0, (LPARAM)&sub2);
+
         ListView_SetCheckState(g_hList, row, TRUE);
-        DebugLog(L"REPO", L"Item [%d]: ID='%ls', Name='%ls'", idx, w_id, w_name);
+        DebugLog(L"REPO", L"Item [%d]: ID='%ls', Source='%ls', Name='%ls'", idx, w_id, w_src, w_name);
         idx++;
     }
     fclose(f);
@@ -1024,24 +1329,31 @@ static BOOL WriteTmpRepo(const wchar_t* path) {
     for (int i = 0; i < count; i++) {
         if (!ListView_GetCheckState(g_hList, i)) continue;
 
-        wchar_t wname[256]  = {0};
-        wchar_t wid[256]    = {0};
+        wchar_t wname[256] = {0};
+        wchar_t wid[256]   = {0};
+        wchar_t wsrc[64]   = {0};
 
-        ListView_GetItemTextW_Helper(g_hList, i, 0, wname,  256);
-        ListView_GetItemTextW_Helper(g_hList, i, 1, wid,    256);
+        ListView_GetItemTextW_Helper(g_hList, i, 0, wname, 256);
+        ListView_GetItemTextW_Helper(g_hList, i, 1, wid,   256);
+        ListView_GetItemTextW_Helper(g_hList, i, 2, wsrc,  64);
 
         if (wid[0] == L'\0') continue;
 
+        wchar_t normSrc[64] = {0};
+        NormalizeSourceNameW(wsrc, normSrc, 64);
+
         char utf8_wid[1024];
+        char utf8_src[128];
         char utf8_name[1024];
 
-        WideCharToMultiByte(CP_UTF8, 0, wid,    -1, utf8_wid,   1024, NULL, NULL);
-        WideCharToMultiByte(CP_UTF8, 0, wname,  -1, utf8_name,  1024, NULL, NULL);
+        WideCharToMultiByte(CP_UTF8, 0, wid,     -1, utf8_wid,  1024, NULL, NULL);
+        WideCharToMultiByte(CP_UTF8, 0, normSrc, -1, utf8_src,  128,  NULL, NULL);
+        WideCharToMultiByte(CP_UTF8, 0, wname,   -1, utf8_name, 1024, NULL, NULL);
 
         char line[4096];
-        _snprintf(line, sizeof(line), "%s|%s\n", utf8_wid, utf8_name);
+        _snprintf(line, sizeof(line), "%s|%s|%s\n", utf8_wid, utf8_src, utf8_name);
         fwrite(line, 1, strlen(line), f);
-        DebugLog(L"TMP_REPO", L"  Queued [%d]: %ls|%ls", written + 1, wid, wname);
+        DebugLog(L"TMP_REPO", L"  Queued [%d]: %ls|%ls|%ls", written + 1, wid, normSrc, wname);
         written++;
     }
     fclose(f);
@@ -1075,7 +1387,8 @@ static DWORD WINAPI RunBatThread(LPVOID param) {
     }
 
     SetEnvironmentVariableW(L"REPO_FILE", tmpRepo);
-    DebugLog(L"BAT_EXEC", L"Set env REPO_FILE=%ls", tmpRepo);
+    SetEnvironmentVariableW(L"ACCEPT_SOURCE_AGREEMENTS", g_AcceptSourceAgreements ? L"1" : L"0");
+    DebugLog(L"BAT_EXEC", L"Set env REPO_FILE=%ls, ACCEPT_SOURCE_AGREEMENTS=%d", tmpRepo, g_AcceptSourceAgreements);
 
     if (g_DebugMode) {
         SetEnvironmentVariableW(L"LAUNCHER_DEBUG", L"1");
@@ -1153,9 +1466,20 @@ static DWORD WINAPI RunBatThread(LPVOID param) {
 // ============================================================
 // Handlers
 // ============================================================
+static BOOL CheckSourceAgreementsOrNotify(HWND hParent) {
+    if (g_AcceptSourceAgreements) return TRUE;
+    const LangPack* L = &g_Lang[g_LangIdx];
+    DebugLog(L"UI", L"Blocked action: AcceptSourceAgreements is disabled.");
+    MessageBoxW(hParent, L->msgAgreementsRequiredText, L->msgAgreementsRequiredTitle, MB_OK | MB_ICONERROR);
+    return FALSE;
+}
+
 static void OnInstallClicked(void) {
     DebugLog(L"UI", L"Install button clicked.");
     const LangPack* L = &g_Lang[g_LangIdx];
+    if (!CheckSourceAgreementsOrNotify(g_hWnd)) {
+        return;
+    }
     if (InterlockedCompareExchange(&g_Running, 1, 0) != 0) {
         MessageBoxW(g_hWnd, L->msgBusyText, L->msgBusyTitle, MB_ICONINFORMATION);
         return;
@@ -1214,6 +1538,7 @@ static void OnDebugLogClicked(void) {
 static void OnOpenRepoClicked(void) {
     DebugLog(L"UI", L"Open repository button clicked.");
     const LangPack* L = &g_Lang[g_LangIdx];
+    EnsureRepo2612Migrated();
     wchar_t repoPath[MAX_PATH];
     if (!GetRepoPath(repoPath, MAX_PATH)) return;
     if (GetFileAttributesW(repoPath) == INVALID_FILE_ATTRIBUTES) {
@@ -1319,19 +1644,25 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
 
         HWND hLbl = CreateWindowW(L"STATIC", L->setLangLabel,
             WS_CHILD | WS_VISIBLE | SS_LEFT,
-            20, 16, 240, 20, hWnd, (HMENU)ID_SET_LBL_LANG, NULL, NULL);
+            20, 14, 240, 20, hWnd, (HMENU)ID_SET_LBL_LANG, NULL, NULL);
         SendMessageW(hLbl, WM_SETFONT, (WPARAM)g_hFont, TRUE);
 
         HWND hCombo = CreateWindowExW(0, L"COMBOBOX", NULL,
             CBS_DROPDOWNLIST | WS_CHILD | WS_VISIBLE | WS_VSCROLL,
-            20, 38, 240, 100, hWnd, (HMENU)ID_SET_COMBO_LANG, NULL, NULL);
+            20, 36, 240, 100, hWnd, (HMENU)ID_SET_COMBO_LANG, NULL, NULL);
         SendMessageW(hCombo, WM_SETFONT, (WPARAM)g_hFont, TRUE);
         SendMessageW(hCombo, CB_ADDSTRING, 0, (LPARAM)L"Русский (RUS)");
         SendMessageW(hCombo, CB_ADDSTRING, 0, (LPARAM)L"English (ENG)");
         SendMessageW(hCombo, CB_SETCURSEL, g_LangIdx, 0);
 
+        HWND hChkAgree = CreateWindowW(L"BUTTON", L->setChkAgreements,
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            20, 68, 240, 24, hWnd, (HMENU)ID_SET_CHK_AGREEMENTS, NULL, NULL);
+        SendMessageW(hChkAgree, WM_SETFONT, (WPARAM)g_hFont, TRUE);
+        SendMessageW(hChkAgree, BM_SETCHECK, g_AcceptSourceAgreements ? BST_CHECKED : BST_UNCHECKED, 0);
+
         DWORD btnStyle = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW;
-        int y = 76;
+        int y = 100;
 
         HWND hBtnRepo = CreateWindowW(L"BUTTON", L->btnOpenRepo,
             btnStyle, 20, y, 240, 32, hWnd, (HMENU)ID_SET_BTN_REPO, NULL, NULL);
@@ -1346,6 +1677,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         y += 40;
 
         if (g_Running) {
+            EnableWindow(hChkAgree, FALSE);
             EnableWindow(hBtnRepo, FALSE);
             EnableWindow(hBtnLocalExe, FALSE);
             EnableWindow(hBtnLogs, FALSE);
@@ -1377,6 +1709,11 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         if (id == ID_SET_COMBO_LANG && code == CBN_SELCHANGE) {
             int sel = (int)SendMessageW((HWND)lParam, CB_GETCURSEL, 0, 0);
             ApplyLanguage(sel);
+        } else if (id == ID_SET_CHK_AGREEMENTS && code == BN_CLICKED) {
+            LRESULT chk = SendMessageW((HWND)lParam, BM_GETCHECK, 0, 0);
+            g_AcceptSourceAgreements = (chk == BST_CHECKED);
+            SaveLauncherSettings();
+            DebugLog(L"SETTINGS", L"AcceptSourceAgreements changed to: %d", g_AcceptSourceAgreements);
         } else if (id == ID_SET_BTN_REPO) {
             OnOpenRepoClicked();
         } else if (id == ID_SET_BTN_LOCAL_EXE) {
@@ -1414,6 +1751,12 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         SetTextColor(hdc, WIN8_CLR_TEXT);
         return (LRESULT)g_hPanelBrush;
     }
+    case WM_CTLCOLORBTN: {
+        HDC hdc = (HDC)wParam;
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, WIN8_CLR_TEXT);
+        return (LRESULT)g_hPanelBrush;
+    }
     case WM_ERASEBKGND: {
         DrawFlatBackground(hWnd, (HDC)wParam, WIN8_CLR_PANEL);
         return 1;
@@ -1426,40 +1769,21 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
 }
 
 // ============================================================
-// Search thread
+// Search thread (winget + msstore)
 // ============================================================
-static DWORD WINAPI SearchThread(LPVOID param) {
-    (void)param;
-    DebugLog(L"SEARCH", L"SearchThread started.");
-    if (!g_hSearchList) { PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0; }
-    PostMessageW(g_hSearchList, LVM_DELETEALLITEMS, 0, 0);
-
-    wchar_t query[256] = {0};
-    GetWindowTextW(g_hSearchEdit, query, 256);
-    DebugLog(L"SEARCH", L"Search query: '%ls'", query);
-    if (!*query) { PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0; }
-
-    wchar_t ps1Path[MAX_PATH];
-    if (!GetSearchPs1Path(ps1Path, MAX_PATH)) { PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0; }
-    if (GetFileAttributesW(ps1Path) == INVALID_FILE_ATTRIBUTES) {
-        DebugLog(L"SEARCH", L"search_winget.ps1 not found at: %ls", ps1Path);
-        MessageBoxW(g_hSearchWnd, L"search_winget.ps1 not found in source\\",
-                    g_Lang[g_LangIdx].msgErrTitle, MB_ICONERROR);
-        PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0);
-        return 0;
-    }
-
+static int RunSearchSourcePass(const wchar_t* ps1Path, const wchar_t* query,
+                               const wchar_t* sourceName, int startIdx) {
     wchar_t cmdLine[MAX_PATH * 4];
     _snwprintf(cmdLine, MAX_PATH * 4,
-               L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s\" -Query \"%s\"",
-               ps1Path, query);
-    DebugLog(L"SEARCH", L"Executing: %ls", cmdLine);
+               L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%s\" -Query \"%s\" -Source \"%s\"",
+               ps1Path, query, sourceName);
+    DebugLog(L"SEARCH", L"Executing [%ls]: %ls", sourceName, cmdLine);
 
     SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
     HANDLE hRead = NULL, hWrite = NULL;
     if (!CreatePipe(&hRead, &hWrite, &sa, 0)) {
-        DebugLog(L"SEARCH", L"CreatePipe failed, err=%lu", GetLastError());
-        PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0;
+        DebugLog(L"SEARCH", L"CreatePipe failed for [%ls], err=%lu", sourceName, GetLastError());
+        return startIdx;
     }
     SetHandleInformation(hRead, HANDLE_FLAG_INHERIT, 0);
 
@@ -1474,12 +1798,14 @@ static DWORD WINAPI SearchThread(LPVOID param) {
                              CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
     CloseHandle(hWrite);
     if (!ok) {
-        DebugLog(L"SEARCH", L"CreateProcessW failed, err=%lu", GetLastError());
-        CloseHandle(hRead); PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0;
+        DebugLog(L"SEARCH", L"CreateProcessW failed for [%ls], err=%lu", sourceName, GetLastError());
+        CloseHandle(hRead);
+        return startIdx;
     }
 
     char buf[4096]; DWORD read = 0;
-    char lineBuf[8192]; int linePos = 0; int idx = 0;
+    char lineBuf[8192]; int linePos = 0;
+    int idx = startIdx;
 
     while (ReadFile(hRead, buf, sizeof(buf) - 1, &read, NULL) && read > 0) {
         for (DWORD i = 0; i < read; i++) {
@@ -1487,40 +1813,69 @@ static DWORD WINAPI SearchThread(LPVOID param) {
             if (c == '\n' || linePos >= (int)sizeof(lineBuf) - 1) {
                 lineBuf[linePos] = '\0';
                 int len = linePos;
-                while (len > 0 && (lineBuf[len-1] == '\r' || lineBuf[len-1] == ' '))
+                while (len > 0 && (lineBuf[len - 1] == '\r' || lineBuf[len - 1] == ' '))
                     lineBuf[--len] = '\0';
 
                 if (len > 0) {
                     char* bar1 = strchr(lineBuf, '|');
                     if (bar1) {
                         *bar1 = '\0';
-                        char* id = lineBuf;
-                        char* name = bar1 + 1;
-                        char* bar2 = strchr(name, '|');
-                        if (bar2) *bar2 = '\0';
+                        char* p1 = lineBuf;
+                        char* p2 = bar1 + 1;
+                        char* p3 = strchr(p2, '|');
+                        if (p3) {
+                            *p3 = '\0';
+                            p3++;
+                            char* barExtra = strchr(p3, '|');
+                            if (barExtra) *barExtra = '\0';
+                        }
 
-                        wchar_t wId[256] = {0}, wName[256] = {0};
-                        MultiByteToWideChar(CP_UTF8, 0, id, -1, wId, 256);
-                        MultiByteToWideChar(CP_UTF8, 0, name, -1, wName, 256);
+                        wchar_t wId[256] = {0}, wSrc[64] = {0}, wName[256] = {0};
+                        Utf8OrAnsiToWide(p1, wId, 256);
+                        TrimWide(wId);
 
-                        DebugLog(L"SEARCH_OUT", L"Found [%d]: ID='%ls', Name='%ls'", idx, wId, wName);
+                        if (p3 && *p3 != '\0') {
+                            wchar_t wRawSrc[64] = {0};
+                            Utf8OrAnsiToWide(p2, wRawSrc, 64);
+                            TrimWide(wRawSrc);
+                            NormalizeSourceNameW(wRawSrc, wSrc, 64);
+                            Utf8OrAnsiToWide(p3, wName, 256);
+                            TrimWide(wName);
+                        } else {
+                            NormalizeSourceNameW(sourceName, wSrc, 64);
+                            Utf8OrAnsiToWide(p2, wName, 256);
+                            TrimWide(wName);
+                        }
 
-                        LVITEMW item = {0};
-                        item.mask = LVIF_TEXT;
-                        item.iItem = idx; item.iSubItem = 0;
-                        item.pszText = wName;
-                        int row = (int)SendMessageW(g_hSearchList, LVM_INSERTITEMW, 0, (LPARAM)&item);
+                        if (wId[0] != L'\0' && wName[0] != L'\0' && g_hSearchList) {
+                            DebugLog(L"SEARCH_OUT", L"Found [%d]: ID='%ls', Source='%ls', Name='%ls'",
+                                     idx, wId, wSrc, wName);
 
-                        LVITEMW sub = {0};
-                        sub.mask = LVIF_TEXT;
-                        sub.iItem = row; sub.iSubItem = 1;
-                        sub.pszText = wId;
-                        SendMessageW(g_hSearchList, LVM_SETITEMW, 0, (LPARAM)&sub);
-                        idx++;
+                            LVITEMW item = {0};
+                            item.mask = LVIF_TEXT;
+                            item.iItem = idx; item.iSubItem = 0;
+                            item.pszText = wName;
+                            int row = (int)SendMessageW(g_hSearchList, LVM_INSERTITEMW, 0, (LPARAM)&item);
+
+                            LVITEMW sub1 = {0};
+                            sub1.mask = LVIF_TEXT;
+                            sub1.iItem = row; sub1.iSubItem = 1;
+                            sub1.pszText = wId;
+                            SendMessageW(g_hSearchList, LVM_SETITEMW, 0, (LPARAM)&sub1);
+
+                            LVITEMW sub2 = {0};
+                            sub2.mask = LVIF_TEXT;
+                            sub2.iItem = row; sub2.iSubItem = 2;
+                            sub2.pszText = wSrc;
+                            SendMessageW(g_hSearchList, LVM_SETITEMW, 0, (LPARAM)&sub2);
+                            idx++;
+                        }
                     } else {
-                        wchar_t wRaw[512] = {0};
-                        MultiByteToWideChar(CP_OEMCP, 0, lineBuf, -1, wRaw, 512);
-                        DebugLog(L"SEARCH_RAW", L"%ls", wRaw);
+                        wchar_t* wRaw = DecodeConsoleTextToWide(lineBuf);
+                        if (wRaw) {
+                            DebugLog(L"SEARCH_RAW", L"[%ls] %ls", sourceName, wRaw);
+                            free(wRaw);
+                        }
                     }
                 }
                 linePos = 0;
@@ -1529,12 +1884,44 @@ static DWORD WINAPI SearchThread(LPVOID param) {
             }
         }
     }
+
     WaitForSingleObject(pi.hProcess, INFINITE);
     DWORD rc = 0;
     GetExitCodeProcess(pi.hProcess, &rc);
-    DebugLog(L"SEARCH", L"PowerShell search finished (exit=%lu, items=%d)", rc, idx);
+    DebugLog(L"SEARCH", L"Source [%ls] finished (exit=%lu, total items=%d)", sourceName, rc, idx);
 
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess); CloseHandle(hRead);
+    return idx;
+}
+
+static DWORD WINAPI SearchThread(LPVOID param) {
+    (void)param;
+    DebugLog(L"SEARCH", L"SearchThread started (winget + msstore).");
+    if (!g_hSearchList) { PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0; }
+    PostMessageW(g_hSearchList, LVM_DELETEALLITEMS, 0, 0);
+
+    wchar_t query[256] = {0};
+    GetWindowTextW(g_hSearchEdit, query, 256);
+    TrimWide(query);
+    DebugLog(L"SEARCH", L"Search query: '%ls'", query);
+    if (!*query) { PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0; }
+
+    wchar_t ps1Path[MAX_PATH];
+    if (!GetSearchPs1Path(ps1Path, MAX_PATH)) { PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0); return 0; }
+    if (GetFileAttributesW(ps1Path) == INVALID_FILE_ATTRIBUTES) {
+        DebugLog(L"SEARCH", L"search_winget.ps1 not found at: %ls", ps1Path);
+        MessageBoxW(g_hSearchWnd, L"search_winget.ps1 not found in source\\",
+                    g_Lang[g_LangIdx].msgErrTitle, MB_ICONERROR);
+        PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, 0, 0);
+        return 0;
+    }
+
+    SetEnvironmentVariableW(L"ACCEPT_SOURCE_AGREEMENTS", g_AcceptSourceAgreements ? L"1" : L"0");
+
+    int idx = 0;
+    idx = RunSearchSourcePass(ps1Path, query, L"winget", idx);
+    idx = RunSearchSourcePass(ps1Path, query, L"msstore", idx);
+
     PostMessageW(g_hSearchWnd, WM_APP_SEARCH_DONE, (WPARAM)idx, 0);
     return 0;
 }
@@ -1547,21 +1934,27 @@ static void AddSelectedToRepo(void) {
         MessageBoxW(g_hSearchWnd, L->msgSelectProg, L->msgWarnTitle, MB_ICONWARNING);
         return;
     }
-    wchar_t id[256] = {0}, name[256] = {0};
-    ListView_GetItemTextW_Helper(g_hSearchList, sel, 1, id, 256);
-    ListView_GetItemTextW_Helper(g_hSearchList, sel, 0, name, 256);
+    wchar_t id[256] = {0}, srcRaw[64] = {0}, src[64] = {0}, name[256] = {0};
+    ListView_GetItemTextW_Helper(g_hSearchList, sel, 1, id,     256);
+    ListView_GetItemTextW_Helper(g_hSearchList, sel, 2, srcRaw, 64);
+    ListView_GetItemTextW_Helper(g_hSearchList, sel, 0, name,   256);
+
+    NormalizeSourceNameW(srcRaw, src, 64);
 
     char id_utf8[1024] = {0};
     WideCharToMultiByte(CP_UTF8, 0, id, -1, id_utf8, 1024, NULL, NULL);
 
+    EnsureRepo2612Migrated();
     wchar_t repoPath[MAX_PATH];
     if (!GetRepoPath(repoPath, MAX_PATH)) return;
 
-    FILE* fCheck = _wfopen(repoPath, L"r, ccs=UTF-8");
+    FILE* fCheck = _wfopen(repoPath, L"rb");
     if (fCheck) {
         char line[512];
         while (fgets(line, sizeof(line), fCheck)) {
-            if (strstr(line, id_utf8) != NULL) {
+            char* bar = strchr(line, '|');
+            if (bar) *bar = '\0';
+            if (_stricmp(line, id_utf8) == 0) {
                 fclose(fCheck);
                 MessageBoxW(g_hSearchWnd, L->msgAlreadyInRepo,
                             L->msgInfoTitle, MB_ICONINFORMATION);
@@ -1571,18 +1964,25 @@ static void AddSelectedToRepo(void) {
         fclose(fCheck);
     }
 
-    FILE* f = _wfopen(repoPath, L"a, ccs=UTF-8");
+    char src_utf8[128] = {0};
+    char name_utf8[1024] = {0};
+    WideCharToMultiByte(CP_UTF8, 0, src,  -1, src_utf8,  128,  NULL, NULL);
+    WideCharToMultiByte(CP_UTF8, 0, name, -1, name_utf8, 1024, NULL, NULL);
+
+    FILE* f = _wfopen(repoPath, L"ab");
     if (!f) {
         MessageBoxW(g_hSearchWnd, L->msgNoRepoFile, L->msgErrTitle, MB_ICONERROR);
         return;
     }
-    fwprintf(f, L"%ls|%ls\n", id, name);
+    char outLine[2200];
+    _snprintf(outLine, sizeof(outLine), "%s|%s|%s\n", id_utf8, src_utf8, name_utf8);
+    fwrite(outLine, 1, strlen(outLine), f);
     fclose(f);
 
-    DebugLog(L"REPO", L"Added new package from search: %ls|%ls", id, name);
+    DebugLog(L"REPO", L"Added new package from search: %ls|%ls|%ls", id, src, name);
 
     wchar_t msg[512];
-    _snwprintf(msg, 512, L->msgAddedFmt, id, name);
+    _snwprintf(msg, 512, L->msgAddedFmt, id, src, name);
     MessageBoxW(g_hSearchWnd, msg, L->msgSuccessTitle, MB_ICONINFORMATION);
 }
 
@@ -1630,6 +2030,12 @@ static LRESULT CALLBACK SearchWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
         col1.mask = LVCF_TEXT | LVCF_WIDTH;
         col1.pszText = L"ID"; col1.cx = 230;
         SendMessageW(g_hSearchList, LVM_INSERTCOLUMNW, 1, (LPARAM)&col1);
+
+        LVCOLUMNW col2 = {0};
+        col2.mask = LVCF_TEXT | LVCF_WIDTH;
+        col2.pszText = L"Source"; col2.cx = 0;
+        SendMessageW(g_hSearchList, LVM_INSERTCOLUMNW, 2, (LPARAM)&col2);
+
         SendMessageW(g_hSearchList, WM_SETFONT, (WPARAM)g_hFont, TRUE);
 
         g_hSearchProg = CreateWindowExW(0, PROGRESS_CLASSW, NULL,
@@ -1650,6 +2056,7 @@ static LRESULT CALLBACK SearchWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
     case WM_COMMAND: {
         switch (LOWORD(wParam)) {
         case ID_SEARCH_BTN: {
+            if (!CheckSourceAgreementsOrNotify(hWnd)) break;
             if (InterlockedCompareExchange(&g_SearchRunning, 1, 0) != 0) break;
             ShowWindow(g_hSearchProg, SW_SHOW);
             EnableWindow(g_hSearchBtn, FALSE);
@@ -1762,6 +2169,11 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
         col1.pszText = L"ID"; col1.cx = 0;
         SendMessageW(g_hList, LVM_INSERTCOLUMNW, 1, (LPARAM)&col1);
 
+        LVCOLUMNW col2 = {0};
+        col2.mask = LVCF_TEXT | LVCF_WIDTH;
+        col2.pszText = L"Source"; col2.cx = 0;
+        SendMessageW(g_hList, LVM_INSERTCOLUMNW, 2, (LPARAM)&col2);
+
         SendMessageW(g_hList, WM_SETFONT, (WPARAM)g_hFont, TRUE);
 
         g_hOutput = CreateWindowExW(0, L"EDIT", L"",
@@ -1788,6 +2200,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             10, 545, 1020, 20, hWnd, (HMENU)ID_STATUSBAR, NULL, NULL);
         SendMessageW(g_hStatus, WM_SETFONT, (WPARAM)g_hFont, TRUE);
 
+        ApplyLanguage(g_LangIdx);
         LoadRepository();
         CheckForUpdates();
         return 0;
@@ -1804,7 +2217,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             RECT rc;
             GetWindowRect(hWnd, &rc);
             int w = 290;
-            int h = g_DebugMode ? 410 : 370;
+            int h = g_DebugMode ? 436 : 396;
             int x = rc.left + ((rc.right - rc.left) - w) / 2;
             int y = rc.top + ((rc.bottom - rc.top) - h) / 2;
 
@@ -1816,6 +2229,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             break;
         }
         case ID_BTN_SEARCH: {
+            if (!CheckSourceAgreementsOrNotify(hWnd)) break;
             if (g_hSearchWnd) { SetForegroundWindow(g_hSearchWnd); break; }
             g_hSearchWnd = CreateWindowExW(
                 0, L"WingetSearchWnd",
@@ -1942,6 +2356,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR lpCmdLine, int nCmd
     (void)hPrev; (void)lpCmdLine;
 
     ParseCommandLineFlags();
+    LoadLauncherSettings();
+
     if (g_DebugMode) {
         DebugLogInit();
         DebugLog(L"APP", L"=== WinGET Launcher started with -debug flag ===");
@@ -2038,7 +2454,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR lpCmdLine, int nCmd
     wcSettings.hCursor = LoadCursor(NULL, IDC_ARROW);
     wcSettings.hbrBackground = NULL;
     wcSettings.lpszClassName = L"WingetSettingsWnd";
-    wcSettings.hIcon = wc.hIcon; wcSettings.hIconSm = wc.hIconSm;
+    wcSettings.hIcon = wc.hIcon; wcSearch.hIconSm = wc.hIconSm;
     RegisterClassExW(&wcSettings);
 
     wchar_t title[256];
