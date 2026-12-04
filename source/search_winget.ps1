@@ -1,38 +1,9 @@
-<#
-.SYNOPSIS
-    Search winget packages (source: winget only).
-
-.DESCRIPTION
-    Outputs results in format: ID|Name|Version
-
-.PARAMETER Query
-    Search query string.
-
-.PARAMETER Add
-    If set, adds the FIRST result to repositories.txt.
-
-.PARAMETER AddAll
-    If set, adds ALL results to repositories.txt.
-
-.PARAMETER AddId
-    If set, adds the result matching this ID to repositories.txt.
-
-.EXAMPLE
-    .\search_winget.ps1 -Query "vmware"
-
-.EXAMPLE
-    .\search_winget.ps1 -Query "vlc" -Add
-
-.EXAMPLE
-    .\search_winget.ps1 -Query "media player" -AddAll
-
-.EXAMPLE
-    .\search_winget.ps1 -Query "vlc" -AddId "VideoLAN.VLC"
-#>
-
-param(
-    [Parameter(Mandatory=$true, Position=0)]
+﻿param(
+    [Parameter(Mandatory = $true, Position = 0)]
     [string]$Query,
+
+    [ValidateSet("all", "winget", "msstore")]
+    [string]$Source = "all",
 
     [switch]$Add,
     [switch]$AddAll,
@@ -41,131 +12,138 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-# Путь к repositories.txt (рядом со скриптом)
-$RepoFile = Join-Path $PSScriptRoot "repositories.txt"
+$RepoFile = Join-Path $PSScriptRoot "repositories_2612.txt"
+if (-not (Test-Path $RepoFile)) {
+    $RepoFile = Join-Path $PSScriptRoot "repositories.txt"
+}
 
-# Проверка winget
 $winget = Get-Command winget -ErrorAction SilentlyContinue
 if (-not $winget) {
     Write-Error "winget not found"
     exit 1
 }
 
-# ============================================================
-# Поиск в winget
-# ============================================================
-$output = winget search --query $Query --source winget `
-                        --accept-source-agreements `
-                        --disable-interactivity 2>$null
-
-if (-not $output) {
-    exit 0
+$agreeArgs = @()
+if ($env:ACCEPT_SOURCE_AGREEMENTS -eq "1" -or $Add -or $AddAll -or ($AddId -ne "")) {
+    $agreeArgs = @("--accept-source-agreements")
 }
 
+$sourcesToQuery = if ($Source -eq "all") { @("winget", "msstore") } else { @($Source) }
 $results = @()
-$started = $false
+$seenKeys = @{}
 
-foreach ($line in $output) {
-    # Ждём разделитель "---"
-    if ($line -match '^-{3,}') {
-        $started = $true
-        continue
-    }
-    if (-not $started) { continue }
-    if ([string]::IsNullOrWhiteSpace($line)) { continue }
+foreach ($src in $sourcesToQuery) {
+    $output = winget search --query $Query --source $src @agreeArgs --disable-interactivity 2>$null
+    if (-not $output) { continue }
 
-    # Разбиваем по 2+ пробелам
-    $parts = $line -split '\s{2,}' | Where-Object { $_ -ne '' }
-    if ($parts.Count -lt 2) { continue }
+    $started = $false
+    foreach ($line in $output) {
+        if ($line -match "^-{3,}") {
+            $started = $true
+            continue
+        }
+        if (-not $started) { continue }
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
 
-    $name = $parts[0].Trim()
-    $id   = $parts[1].Trim()
-    $ver  = if ($parts.Count -ge 3) { $parts[2].Trim() } else { "" }
+        $parts = $line -split "\s{2,}" | Where-Object { $_ -ne "" }
+        if ($parts.Count -lt 2) { continue }
 
-    # Пропускаем строки, где ID не похож на winget ID (нет точки)
-    if ($id -notmatch '\.') { continue }
+        $name = $parts[0].Trim()
+        $id   = $parts[1].Trim()
+        $ver  = if ($parts.Count -ge 3) { $parts[2].Trim() } else { "" }
 
-    $results += [PSCustomObject]@{
-        ID      = $id
-        Name    = $name
-        Version = $ver
+        if ([string]::IsNullOrWhiteSpace($id) -or $id -in @("Id", "ID")) { continue }
+
+        $key = "$id|$src"
+        if ($seenKeys.ContainsKey($key)) { continue }
+        $seenKeys[$key] = $true
+
+        $results += [PSCustomObject]@{
+            ID      = $id
+            Source  = $src
+            Name    = $name
+            Version = $ver
+        }
     }
 }
 
-# ============================================================
-# Режим: только вывод
-# ============================================================
-if (-not $Add -and -not $AddAll -and -not $AddId) {
+if (-not $Add -and -not $AddAll -and ($AddId -eq "")) {
     foreach ($r in $results) {
-        Write-Output "$($r.ID)|$($r.Name)|$($r.Version)"
+        Write-Output "$($r.ID)|$($r.Source)|$($r.Name)|$($r.Version)"
     }
     exit 0
 }
 
-# ============================================================
-# Проверка файла репозитория
-# ============================================================
 if (-not (Test-Path $RepoFile)) {
-    Write-Error "repositories.txt not found: $RepoFile"
+    Write-Error "Repository file not found: $RepoFile"
     exit 1
 }
 
-# ============================================================
-# Добавление: --add-all
-# ============================================================
-if ($AddAll) {
-    Add-Content -Path $RepoFile -Value ""
-    Add-Content -Path $RepoFile -Value "# --- Added by search on $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ---"
-    foreach ($r in $results) {
-        Add-Content -Path $RepoFile -Value "$($r.ID)|$($r.Name)"
-        Write-Output "Added: $($r.ID) ($($r.Name))"
+$existingLines = [System.IO.File]::ReadAllLines($RepoFile, [System.Text.Encoding]::UTF8)
+$existingIds = @{}
+foreach ($ex in $existingLines) {
+    if ($ex -match "^\s*([^|#\s\[]+)\s*\|") {
+        $existingIds[$matches[1].Trim().ToLowerInvariant()] = $true
     }
-    Write-Output "[OK] All results added to: $RepoFile"
+}
+
+if ($AddAll) {
+    $toAppend = @("")
+    foreach ($r in $results) {
+        $idKey = $r.ID.ToLowerInvariant()
+        if ($existingIds.ContainsKey($idKey)) {
+            Write-Output "[SKIP] $($r.ID) already in $(Split-Path $RepoFile -Leaf)"
+            continue
+        }
+        $toAppend += "$($r.ID)|$($r.Source)|$($r.Name)"
+        $existingIds[$idKey] = $true
+        Write-Output "Added: $($r.ID)|$($r.Source)|$($r.Name)"
+    }
+    if ($toAppend.Count -gt 1) {
+        [System.IO.File]::AppendAllLines($RepoFile, $toAppend, [System.Text.Encoding]::UTF8)
+    }
+    Write-Output "[OK] Done: $RepoFile"
     exit 0
 }
 
-# ============================================================
-# Добавление одной записи: --add или --add-id
-# ============================================================
-$targetId = ""
+$target = $null
 if ($AddId -ne "") {
-    $targetId = $AddId
+    if ($Source -ne "all") {
+        $target = $results | Where-Object { $_.ID -ieq $AddId -and $_.Source -ieq $Source } | Select-Object -First 1
+    }
+    if (-not $target) {
+        $target = $results | Where-Object { $_.ID -ieq $AddId } | Select-Object -First 1
+    }
+    $targetId = if ($target) { $target.ID } else { $AddId }
+    $targetSrc = if ($target) {
+        $target.Source
+    } elseif ($Source -eq "msstore" -or ($targetId -ieq "9NMPJ99VJBWV")) {
+        "msstore"
+    } else {
+        "winget"
+    }
+    $targetName = if ($target) { $target.Name } else { $targetId }
 } elseif ($Add) {
     if ($results.Count -eq 0) {
         Write-Error "No results to add"
         exit 1
     }
-    $targetId = $results[0].ID
-}
-
-if ($targetId -eq "") {
+    $target = $results[0]
+    $targetId = $target.ID
+    $targetSrc = $target.Source
+    $targetName = $target.Name
+} else {
     Write-Error "No target ID to add"
     exit 1
 }
 
-# Ищем запись в результатах
-$target = $results | Where-Object { $_.ID -eq $targetId } | Select-Object -First 1
-
-if (-not $target) {
-    # Если не нашли — берём ID как есть, без имени
-    $targetName = $targetId
-} else {
-    $targetName = $target.Name
-}
-
-# Проверяем, нет ли уже в файле
-$existing = Get-Content $RepoFile -ErrorAction SilentlyContinue | Where-Object {
-    $_ -match "^\s*$([regex]::Escape($targetId))\s*\|"
-}
-
-if ($existing) {
-    Write-Output "[SKIP] $targetId already in repositories.txt"
+if ($existingIds.ContainsKey($targetId.ToLowerInvariant())) {
+    Write-Output "[SKIP] $targetId already in $(Split-Path $RepoFile -Leaf)"
     exit 0
 }
 
-Add-Content -Path $RepoFile -Value ""
-Add-Content -Path $RepoFile -Value "$targetId|$targetName"
-
-Write-Output "[OK] Added: $targetId ($targetName)"
+[System.IO.File]::AppendAllLines($RepoFile, @("", "$targetId|$targetSrc|$targetName"), [System.Text.Encoding]::UTF8)
+Write-Output "[OK] Added: $targetId|$targetSrc|$targetName"
 exit 0

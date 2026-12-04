@@ -1,120 +1,246 @@
-# ============================================================
+﻿# ============================================================
+
 #  WinGET Launcher — Repository
+
 #  Формат: winget.id|Отображаемое имя
+
 #  Секции: [Имя категории]
+
 # ============================================================
+
 #
+
 #  Источник (winget / msstore) определяется автоматически:
+
 #   1. Сначала пробуется winget.
+
 #   2. Если пакета нет в winget — пробуется msstore.
+
 #
+
 # ============================================================
 
 
+
+
+
 # ------------------------------------------------------------
+
 #  Общение
-# ------------------------------------------------------------
-Discord.Discord|Discord
-Telegram.TelegramDesktop|Telegram
-Zoom.Zoom|Zoom
-Slack.Slack|Slack
-
 
 # ------------------------------------------------------------
+
+Discord.Discord|winget|Discord
+
+Telegram.TelegramDesktop|winget|Telegram
+
+Zoom.Zoom|winget|Zoom
+
+Slack.Slack|winget|Slack
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Игры
-# ------------------------------------------------------------
-Valve.Steam|Steam
-EpicGames.EpicGamesLauncher|Epic Games Launcher
-GOG.Galaxy|GOG Galaxy
-
 
 # ------------------------------------------------------------
+
+Valve.Steam|winget|Steam
+
+EpicGames.EpicGamesLauncher|winget|Epic Games Launcher
+
+GOG.Galaxy|winget|GOG Galaxy
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Облако и файлы
-# ------------------------------------------------------------
-Yandex.Disk|Яндекс.Диск
-RARLab.WinRAR|WinRAR
-7zip.7zip|7-Zip
-Dropbox.Dropbox|Dropbox
-Google.Drive|Google Drive
-
 
 # ------------------------------------------------------------
+
+Yandex.Disk|winget|Яндекс.Диск
+
+RARLab.WinRAR|winget|WinRAR
+
+7zip.7zip|winget|7-Zip
+
+Dropbox.Dropbox|winget|Dropbox
+
+Google.Drive|winget|Google Drive
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Мультимедиа
-# ------------------------------------------------------------
-VideoLAN.VLC|VLC media player
-AIMP.AIMP|AIMP
-Spotify.Spotify|Spotify
-Audacity.Audacity|Audacity
-OBSProject.OBSStudio|OBS Studio
-HandBrake.HandBrake|HandBrake
-
 
 # ------------------------------------------------------------
+
+VideoLAN.VLC|winget|VLC media player
+
+AIMP.AIMP|winget|AIMP
+
+Spotify.Spotify|winget|Spotify
+
+Audacity.Audacity|winget|Audacity
+
+OBSProject.OBSStudio|winget|OBS Studio
+
+HandBrake.HandBrake|winget|HandBrake
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Утилиты
-# ------------------------------------------------------------
-Rufus.Rufus|Rufus
-RevoUninstaller.RevoUninstaller|Revo Uninstaller
-Oracle.VirtualBox|Oracle VirtualBox
-Ghisler.TotalCommander|Total Commander
-Notepad++.Notepad++|Notepad++
-CPUID.CPU-Z|CPU-Z
-TechPowerUp.GPU-Z|GPU-Z
-Piriform.CCleaner|CCleaner
-Wireshark.Wireshark|Wireshark
-WinSCP.WinSCP|WinSCP
-PuTTY.PuTTY|PuTTY
-9NMPJ99VJBWV|Связь с телефоном
-
 
 # ------------------------------------------------------------
+
+Rufus.Rufus|winget|Rufus
+
+RevoUninstaller.RevoUninstaller|winget|Revo Uninstaller
+
+Oracle.VirtualBox|winget|Oracle VirtualBox
+
+Ghisler.TotalCommander|winget|Total Commander
+
+Notepad++.Notepad++|winget|Notepad++
+
+CPUID.CPU-Z|winget|CPU-Z
+
+TechPowerUp.GPU-Z|winget|GPU-Z
+
+Piriform.CCleaner|winget|CCleaner
+
+Wireshark.Wireshark|winget|Wireshark
+
+WinSCP.WinSCP|winget|WinSCP
+
+PuTTY.PuTTY|winget|PuTTY
+
+9NMPJ99VJBWV|msstore|Phone Link
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Браузеры
-# ------------------------------------------------------------
-Mozilla.Firefox|Firefox
-Google.Chrome|Google Chrome
-Brave.Brave|Brave Browser
-Opera.Opera|Opera
-
 
 # ------------------------------------------------------------
+
+Mozilla.Firefox|winget|Firefox
+
+Google.Chrome|winget|Google Chrome
+
+Brave.Brave|winget|Brave Browser
+
+Opera.Opera|winget|Opera
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Безопасность
-# ------------------------------------------------------------
-Malwarebytes.Malwarebytes|Malwarebytes
-KeePassXCTeam.KeePassXC|KeePassXC
-Bitwarden.Bitwarden|Bitwarden
-
 
 # ------------------------------------------------------------
+
+Malwarebytes.Malwarebytes|winget|Malwarebytes
+
+KeePassXCTeam.KeePassXC|winget|KeePassXC
+
+Bitwarden.Bitwarden|winget|Bitwarden
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Разработка
-# ------------------------------------------------------------
-Git.Git|Git
-Microsoft.VisualStudioCode|Visual Studio Code
-Python.Python.3.12|Python 3.12
-Docker.DockerDesktop|Docker Desktop
-
 
 # ------------------------------------------------------------
+
+Git.Git|winget|Git
+
+Microsoft.VisualStudioCode|winget|Visual Studio Code
+
+Python.Python.3.12|winget|Python 3.12
+
+Docker.DockerDesktop|winget|Docker Desktop
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  VPN / Proxy
-# ------------------------------------------------------------
-Happ.Happ|Happ - Proxy Utility
-
 
 # ------------------------------------------------------------
+
+Happ.Happ|winget|Happ - Proxy Utility
+
+
+
+
+
+# ------------------------------------------------------------
+
 #  Удалённый доступ
-# ------------------------------------------------------------
-AnyDesk.AnyDesk|AnyDesk
-TeamViewer.TeamViewer|TeamViewer
-RustDesk.RustDesk|RustDesk
 
 # ------------------------------------------------------------
+
+AnyDesk.AnyDesk|winget|AnyDesk
+
+TeamViewer.TeamViewer|winget|TeamViewer
+
+RustDesk.RustDesk|winget|RustDesk
+
+
+
+# ------------------------------------------------------------
+
 #  Download manager
+
 # ------------------------------------------------------------
-BitTorrentLimited.uTorrentWeb|uTorrent Web
+
+BitTorrentLimited.uTorrentWeb|winget|uTorrent Web
+
+
 
 # ============================================================
+
 #  Конец списка
+
 # ============================================================
-Hiddify.Next|Hiddify Next
-CodecGuide.K-LiteCodecPack.Mega|K-Lite Mega Codec Pack
-GitHub.GitHubDesktop|GitHub Desktop
-Microsoft.Sysinternals.ProcessExplorer|Process Explorer
-qBittorrent.qBittorrent|qBittorrent
+
+Hiddify.Next|winget|Hiddify Next
+
+CodecGuide.K-LiteCodecPack.Mega|winget|K-Lite Mega Codec Pack
+
+GitHub.GitHubDesktop|winget|GitHub Desktop
+
+Microsoft.Sysinternals.ProcessExplorer|winget|Process Explorer
+
+qBittorrent.qBittorrent|winget|qBittorrent
+
+EZBSystems.UltraISO|winget|UltraISO
+
+voidtools.Everything|winget|Everything
+
+9NJJB9V7L31V|msstore|Phone Mirror
+Microsoft.Teams|winget|Microsoft Teams

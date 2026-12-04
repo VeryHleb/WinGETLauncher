@@ -33,7 +33,7 @@ for %%f in (Microsoft.UI.Xaml*.appx) do (
 )
 
 echo [4/5] Windows App Runtime 1.8 (MSIX)...
-for %%f in (Microsoft.WindowsAppRuntime*.appx) do (
+for %%f in (Microsoft.WindowsAppRuntime.1.8_8000.994.2142.0_x64__8wekyb3d8bbwe.Msix) do (
     powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-AppxPackage -Path '%%f' -ErrorAction SilentlyContinue"
 )
 
