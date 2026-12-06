@@ -1,5 +1,3 @@
 # Формат: KB<ГГ><ММ><Тип>|URL_архива
 # Тип: 1 = обновление установки winget, 2 = скрипты установки программ, 3 = система поиска winget
-KB26121|https://github.com/user/repo/releases/download/kb/KB26121.zip
-KB26122|https://github.com/user/repo/releases/download/kb/KB26122.zip
-KB26123|https://github.com/user/repo/releases/download/kb/KB26123.zip
+KB26121|
