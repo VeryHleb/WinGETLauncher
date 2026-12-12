@@ -1,4 +1,4 @@
-﻿#include <windows.h>
+#include <windows.h>
 #include <commctrl.h>
 #include <wininet.h>
 #include <winternl.h>
@@ -74,6 +74,7 @@
 #define ID_SET_BTN_CLOSE       3007
 #define ID_SET_LBL_LANG        3008
 #define ID_SET_CHK_AGREEMENTS  3010
+#define ID_SET_CHK_AUTOUPDATE  3011
 
 #define WM_APP_SEARCH_DONE (WM_APP + 1)
 #define WM_APP_UPDATE_DONE (WM_APP + 2)
@@ -106,6 +107,7 @@ typedef struct {
     const wchar_t* setTitle;
     const wchar_t* setLangLabel;
     const wchar_t* setChkAgreements;
+    const wchar_t* setChkAutoUpdate;
     const wchar_t* setBtnUpdate;
     const wchar_t* setBtnAbout;
     const wchar_t* setBtnClose;
@@ -169,12 +171,13 @@ static const LangPack g_Lang[2] = {
         L"Настройки",
         L"Язык интерфейса:",
         L"Соглашения источников (msstore)",
+        L"Проверять обновления",
         L"Проверить обновления",
         L"О программе",
         L"Закрыть",
         L"О программе",
         L"WinGET Launcher\nУстановленная версия: %ls\n\nГрафическая оболочка для пакетного менеджера Windows (winget).",
-        L"Поиск приложений в winget и msstore",
+        L"Поиск приложений",
         L"Найти",
         L"Программа",
         L"Добавить в репозиторий",
@@ -195,7 +198,7 @@ static const LangPack g_Lang[2] = {
         L"Неподдерживаемая версия Windows",
         L"Минимальная поддерживаемая версия Windows — Windows 10 1809 (сборка %d).\n\nВаша версия: %lu.%lu (сборка %lu)\n\nЛаунчер будет закрыт.",
         L"winget не найден",
-        L"winget не найден.\n\nЗапустить установку winget из source\\install_winget.bat?",
+        L"winget не найден.\n\nЗапустить установку winget из source\\install_winget.ps1?",
         L"Обновление",
         L"Доступна новая версия!\n\nТекущая: %ls\nНовая:   %ls\n\nЛаунчер будет закрыт, а обновление продолжит\nsetup.exe с ключом -update.\n\nПродолжить?",
         L"Выберите программу в списке.",
@@ -231,11 +234,12 @@ static const LangPack g_Lang[2] = {
         L"Interface language:",
         L"Source agreements (msstore)",
         L"Check for updates",
+        L"Check for updates",
         L"About",
         L"Close",
         L"About",
         L"WinGET Launcher\nInstalled version: %ls\n\nGUI wrapper for Windows Package Manager (winget).",
-        L"Search applications in winget & msstore",
+        L"Search applications",
         L"Search",
         L"Application",
         L"Add to repository",
@@ -256,7 +260,7 @@ static const LangPack g_Lang[2] = {
         L"Unsupported Windows version",
         L"Minimum supported Windows version is Windows 10 1809 (build %d).\n\nYour version: %lu.%lu (build %lu)\n\nThe launcher will now close.",
         L"winget not found",
-        L"winget was not found.\n\nRun winget installation from source\\install_winget.bat?",
+        L"winget was not found.\n\nRun winget installation from source\\install_winget.ps1?",
         L"Update",
         L"A new version is available!\n\nCurrent: %ls\nNew:     %ls\n\nThe launcher will close and setup.exe -update\nwill continue the update.\n\nContinue?",
         L"Please select an application from the list.",
@@ -317,6 +321,7 @@ static HWND g_hSettingsWnd  = NULL;
 static volatile LONG g_UpdateRunning = 0;
 
 static BOOL g_AcceptSourceAgreements = FALSE;
+static BOOL g_CheckUpdatesOnStartup = TRUE;
 
 static BOOL g_DebugMode = FALSE;
 static CRITICAL_SECTION g_DebugCs;
@@ -403,6 +408,9 @@ static void LoadLauncherSettings(void) {
     UINT agree = GetPrivateProfileIntW(L"General", L"AcceptSourceAgreements", 0, iniPath);
     g_AcceptSourceAgreements = (agree != 0);
 
+    UINT autoUpd = GetPrivateProfileIntW(L"General", L"CheckUpdatesOnStartup", 1, iniPath);
+    g_CheckUpdatesOnStartup = (autoUpd != 0);
+
     UINT lang = GetPrivateProfileIntW(L"General", L"Language", 0, iniPath);
     if (lang <= 1) g_LangIdx = (int)lang;
 }
@@ -420,6 +428,9 @@ static void SaveLauncherSettings(void) {
 
     WritePrivateProfileStringW(L"General", L"AcceptSourceAgreements",
                                g_AcceptSourceAgreements ? L"1" : L"0", iniPath);
+
+    WritePrivateProfileStringW(L"General", L"CheckUpdatesOnStartup",
+                               g_CheckUpdatesOnStartup ? L"1" : L"0", iniPath);
 
     wchar_t langBuf[8];
     _snwprintf(langBuf, 8, L"%d", g_LangIdx);
@@ -585,6 +596,7 @@ static void EnableButtons(BOOL enable) {
     EnableWindow(g_hList, enable);
     if (g_hSettingsWnd) {
         EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_CHK_AGREEMENTS), enable);
+        EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_CHK_AUTOUPDATE), enable);
         EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_BTN_REPO), enable);
         EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_BTN_LOCAL_EXE), enable);
         EnableWindow(GetDlgItem(g_hSettingsWnd, ID_SET_BTN_LOGS), enable);
@@ -1046,6 +1058,7 @@ static void ApplyLanguage(int idx) {
         SetWindowTextW(g_hSettingsWnd, L->setTitle);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_LBL_LANG, L->setLangLabel);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_CHK_AGREEMENTS, L->setChkAgreements);
+        SetDlgItemTextW(g_hSettingsWnd, ID_SET_CHK_AUTOUPDATE, L->setChkAutoUpdate);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_BTN_REPO, L->btnOpenRepo);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_BTN_LOCAL_EXE, L->btnLocalExe);
         SetDlgItemTextW(g_hSettingsWnd, ID_SET_BTN_LOGS, L->btnLogs);
@@ -1661,8 +1674,14 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         SendMessageW(hChkAgree, WM_SETFONT, (WPARAM)g_hFont, TRUE);
         SendMessageW(hChkAgree, BM_SETCHECK, g_AcceptSourceAgreements ? BST_CHECKED : BST_UNCHECKED, 0);
 
+        HWND hChkAutoUpd = CreateWindowW(L"BUTTON", L->setChkAutoUpdate,
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            20, 96, 240, 24, hWnd, (HMENU)ID_SET_CHK_AUTOUPDATE, NULL, NULL);
+        SendMessageW(hChkAutoUpd, WM_SETFONT, (WPARAM)g_hFont, TRUE);
+        SendMessageW(hChkAutoUpd, BM_SETCHECK, g_CheckUpdatesOnStartup ? BST_CHECKED : BST_UNCHECKED, 0);
+
         DWORD btnStyle = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW;
-        int y = 100;
+        int y = 128;
 
         HWND hBtnRepo = CreateWindowW(L"BUTTON", L->btnOpenRepo,
             btnStyle, 20, y, 240, 32, hWnd, (HMENU)ID_SET_BTN_REPO, NULL, NULL);
@@ -1678,6 +1697,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
 
         if (g_Running) {
             EnableWindow(hChkAgree, FALSE);
+            EnableWindow(hChkAutoUpd, FALSE);
             EnableWindow(hBtnRepo, FALSE);
             EnableWindow(hBtnLocalExe, FALSE);
             EnableWindow(hBtnLogs, FALSE);
@@ -1714,6 +1734,11 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
             g_AcceptSourceAgreements = (chk == BST_CHECKED);
             SaveLauncherSettings();
             DebugLog(L"SETTINGS", L"AcceptSourceAgreements changed to: %d", g_AcceptSourceAgreements);
+        } else if (id == ID_SET_CHK_AUTOUPDATE && code == BN_CLICKED) {
+            LRESULT chk = SendMessageW((HWND)lParam, BM_GETCHECK, 0, 0);
+            g_CheckUpdatesOnStartup = (chk == BST_CHECKED);
+            SaveLauncherSettings();
+            DebugLog(L"SETTINGS", L"CheckUpdatesOnStartup changed to: %d", g_CheckUpdatesOnStartup);
         } else if (id == ID_SET_BTN_REPO) {
             OnOpenRepoClicked();
         } else if (id == ID_SET_BTN_LOCAL_EXE) {
@@ -2202,7 +2227,9 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         ApplyLanguage(g_LangIdx);
         LoadRepository();
-        CheckForUpdates();
+        if (g_CheckUpdatesOnStartup) {
+            CheckForUpdates();
+        }
         return 0;
     }
 
@@ -2217,7 +2244,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             RECT rc;
             GetWindowRect(hWnd, &rc);
             int w = 290;
-            int h = g_DebugMode ? 436 : 396;
+            int h = g_DebugMode ? 464 : 424;
             int x = rc.left + ((rc.right - rc.left) - w) / 2;
             int y = rc.top + ((rc.bottom - rc.top) - h) / 2;
 
@@ -2389,27 +2416,44 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR lpCmdLine, int nCmd
             L->msgNoWingetTitle, MB_YESNO | MB_ICONWARNING);
 
         if (msgboxID == IDYES) {
-            wchar_t dir[MAX_PATH]; GetExeDir(dir, MAX_PATH);
-            wchar_t batPath[MAX_PATH]; _snwprintf(batPath, MAX_PATH, L"%ssource\\install_winget.bat", dir);
-            DebugLog(L"WINGET_INSTALL", L"Launching %ls", batPath);
+            wchar_t dir[MAX_PATH];
+            GetExeDir(dir, MAX_PATH);
 
-            if (GetFileAttributesW(batPath) != INVALID_FILE_ATTRIBUTES) {
+            wchar_t ps1Path[MAX_PATH];
+            _snwprintf(ps1Path, MAX_PATH, L"%ssource\\install_winget.ps1", dir);
+            DebugLog(L"WINGET_INSTALL", L"Launching %ls", ps1Path);
+
+            if (GetFileAttributesW(ps1Path) != INVALID_FILE_ATTRIBUTES) {
+                wchar_t sysDir[MAX_PATH];
+                GetSystemDirectoryW(sysDir, MAX_PATH);
+
+                wchar_t psExe[MAX_PATH];
+                _snwprintf(psExe, MAX_PATH, L"%s\\WindowsPowerShell\\v1.0\\powershell.exe", sysDir);
+
+                wchar_t params[MAX_PATH * 2];
+                _snwprintf(params, MAX_PATH * 2,
+                           L"-NoProfile -ExecutionPolicy Bypass -File \"%s\"", ps1Path);
+
                 SHELLEXECUTEINFOW sei = {0};
                 sei.cbSize = sizeof(sei);
                 sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
-                sei.lpFile = batPath; sei.lpDirectory = dir; sei.nShow = SW_SHOWNORMAL;
+                sei.lpFile = psExe;
+                sei.lpParameters = params;
+                sei.lpDirectory = dir;
+                sei.nShow = SW_SHOWNORMAL;
                 ShellExecuteExW(&sei);
                 if (sei.hProcess) {
                     WaitForSingleObject(sei.hProcess, INFINITE);
                     CloseHandle(sei.hProcess);
                 }
 
-                wchar_t exePath[MAX_PATH]; GetModuleFileNameW(NULL, exePath, MAX_PATH);
+                wchar_t exePath[MAX_PATH];
+                GetModuleFileNameW(NULL, exePath, MAX_PATH);
                 ShellExecuteW(NULL, L"open", exePath, g_DebugMode ? L"-debug" : NULL, dir, SW_SHOWNORMAL);
                 return 0;
             } else {
-                DebugLog(L"WINGET_INSTALL", L"install_winget.bat not found!");
-                MessageBoxW(NULL, L"install_winget.bat not found.", L->msgErrTitle, MB_ICONERROR);
+                DebugLog(L"WINGET_INSTALL", L"install_winget.ps1 not found!");
+                MessageBoxW(NULL, L"install_winget.ps1 not found.", L->msgErrTitle, MB_ICONERROR);
                 return 1;
             }
         } else {

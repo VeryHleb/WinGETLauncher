@@ -244,3 +244,6 @@ voidtools.Everything|winget|Everything
 
 9NJJB9V7L31V|msstore|Phone Mirror
 Microsoft.Teams|winget|Microsoft Teams
+Mojang.MinecraftLauncher|winget|Minecraft Launcher
+DavidNorgren.Mine-imator|winget|Mine-imator
+Overwolf.CurseForge|winget|CurseForge

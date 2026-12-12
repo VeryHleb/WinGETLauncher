@@ -1,6 +1,6 @@
 @echo off
-setlocal enabledelayedexpansion
-:: Без chcp 65001 для предотвращения кракозябр
+chcp 65001 >nul
+setlocal EnableExtensions DisableDelayedExpansion
 title Installing apps via winget
 
 set "ROOT=%~dp0"
@@ -8,7 +8,21 @@ set "SOURCE_DIR=%ROOT%source"
 set "EXE_DIR=%SOURCE_DIR%\exe"
 set "LOG_DIR=%ROOT%logs"
 
-if not defined REPO_FILE set "REPO_FILE=%SOURCE_DIR%\repositories.txt"
+if not defined REPO_FILE (
+    if exist "%SOURCE_DIR%\repositories_2612.txt" (
+        set "REPO_FILE=%SOURCE_DIR%\repositories_2612.txt"
+    ) else (
+        set "REPO_FILE=%SOURCE_DIR%\repositories.txt"
+    )
+)
+if not defined ACCEPT_SOURCE_AGREEMENTS set "ACCEPT_SOURCE_AGREEMENTS=1"
+
+set "WINGET_SOURCE_AGREE="
+set "WINGET_PKG_AGREE="
+if "%ACCEPT_SOURCE_AGREEMENTS%"=="1" (
+    set "WINGET_SOURCE_AGREE=--accept-source-agreements"
+    set "WINGET_PKG_AGREE=--accept-package-agreements"
+)
 
 set "TG_DIR=%ProgramFiles%\TgWsProxy"
 set "TG_EXE=%TG_DIR%\TgWsProxy_windows_7_64bit.exe"
@@ -22,18 +36,18 @@ for /f "tokens=1-4 delims=/:. " %%a in ("%date% %time%") do set "STAMP=%%d%%b%%c
 if "%STAMP%"=="" set "STAMP=%RANDOM%"
 set "LOG_FILE=%LOG_DIR%\install_%STAMP%.log"
 
-echo. > "%LOG_FILE%"
+> "%LOG_FILE%" echo ============================================================
+>> "%LOG_FILE%" echo   install session started at %date% %time%
+>> "%LOG_FILE%" echo   Repository: %REPO_FILE%
+>> "%LOG_FILE%" echo   Manager: winget (winget + msstore by item source)
+>> "%LOG_FILE%" echo ============================================================
 
 echo [INFO] Log file: %LOG_FILE%
 echo [INFO] Repository: %REPO_FILE%
-echo ============================================================ >> "%LOG_FILE%"
-echo   install session started at %date% %time%                 >> "%LOG_FILE%"
-echo   Repository: %REPO_FILE%                                 >> "%LOG_FILE%"
-echo   Manager: winget (no msstore)                             >> "%LOG_FILE%"
-echo ============================================================ >> "%LOG_FILE%"
+echo [INFO] ACCEPT_SOURCE_AGREEMENTS: %ACCEPT_SOURCE_AGREEMENTS%
 
 net session >nul 2>&1
-if %errorLevel% neq 0 (
+if errorlevel 1 (
     echo [WARN] Not running as Administrator.
     echo [WARN] Not running as Administrator >> "%LOG_FILE%"
 )
@@ -46,11 +60,8 @@ if not exist "%REPO_FILE%" (
     exit /b 2
 )
 
-:: ============================================================
-:: Проверка winget
-:: ============================================================
 winget --version >nul 2>&1
-if %errorLevel% neq 0 (
+if errorlevel 1 (
     echo [ERROR] winget not found or not in PATH.
     echo [ERROR] winget not found >> "%LOG_FILE%"
     echo [BAT_DONE] rc=2
@@ -70,85 +81,146 @@ echo   Installing apps via winget (from repository)
 echo ===================================================
 echo.
 
-:: Format: winget.id|Name
-for /f "usebackq tokens=* eol=#" %%L in ("%REPO_FILE%") do (
-    set "RAW_LINE=%%L"
+for /f "usebackq tokens=1,2,3 delims=| eol=#" %%A in ("%REPO_FILE%") do (
+    set "P1=%%~A"
+    set "P2=%%~B"
+    set "P3=%%~C"
 
-    if defined RAW_LINE (
-        for /f "tokens=1 delims=﻿" %%B in ("!RAW_LINE!") do set "RAW_LINE=%%B"
-    )
+    if defined P1 call :TrimSpaces P1
+    if defined P2 call :TrimSpaces P2
+    if defined P3 call :TrimSpaces P3
 
-    if not "!RAW_LINE!"=="" (
-        set "APP_ID="
-        set "APP_NAME="
-
-        for /f "tokens=1,2 delims=|" %%A in ("!RAW_LINE!") do (
-            set "APP_ID=%%A"
-            set "APP_NAME=%%B"
+    setlocal EnableDelayedExpansion
+    if defined P1 (
+        for /f "tokens=1,2,3 delims=|" %%X in ("!P1!|!P2!|!P3!") do (
+            endlocal
+            call :HandleItem "%%~X" "%%~Y" "%%~Z"
         )
-        if "!APP_ID!"=="" set "APP_ID=!RAW_LINE!"
-
-        for /f "tokens=* delims= " %%T in ("!APP_ID!")    do set "APP_ID=%%T"
-        for /f "tokens=* delims= " %%T in ("!APP_NAME!")  do set "APP_NAME=%%T"
-
-        if not "!APP_ID!"=="" (
-            set /a CNT_TOTAL+=1
-            echo ---------------------------------------------------
-            echo [INSTALL] !APP_ID!
-            echo ---------------------------------------------------
-            echo [INSTALL] !APP_ID! >> "%LOG_FILE%"
-
-            echo !APP_ID! | findstr /i "telegram" >nul
-            if !errorLevel! equ 0 set "TG_FOUND=1"
-
-            call :ProcessOne "!APP_ID!" "!APP_NAME!"
-        )
+    ) else (
+        endlocal
     )
 )
 goto :after_loop
 
-:ProcessOne
-    setlocal
-    set "PKG=%~1"
-    set "NAME=%~2"
-
-    :: ---- Check installed ----
-    set "FOUND=0"
-    for /f "delims=" %%O in ('winget list --id "!PKG!" 2^>nul') do (
-        echo %%O | findstr /i /c:"!PKG!" >nul 2>&1
-        if not errorlevel 1 set "FOUND=1"
-    )
-    if "!FOUND!"=="1" (
-        echo [SKIP] !PKG! already installed.
-        echo [SKIP] !PKG! >> "%LOG_FILE%"
-        endlocal & set /a CNT_SKIP+=1
-        exit /b 0
-    )
-
-    :: ---- Установка ТОЛЬКО через winget ----
-    winget install --id "!PKG!" --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity >> "%LOG_FILE%" 2>&1
-    if !errorLevel! equ 0 goto :install_ok
-
-    winget list --id "!PKG!" --source winget >nul 2>&1
-    if !errorLevel! equ 0 (
-        echo [SKIP] !PKG! already installed ^(winget, verified^).
-        echo [SKIP] !PKG! >> "%LOG_FILE%"
-        endlocal & set /a CNT_SKIP+=1
-        exit /b 0
-    )
-
-    goto :install_fail
-
-:install_ok
-    echo [OK] !PKG! installed.
-    echo [OK] !PKG! >> "%LOG_FILE%"
-    endlocal & set /a CNT_OK+=1
+:TrimSpaces
+    setlocal EnableDelayedExpansion
+    set "VAL=!%~1!"
+    for /f "tokens=* delims= " %%S in ("!VAL!") do set "VAL=%%S"
+    :TrimTrail
+    if defined VAL if "!VAL:~-1!"==" " set "VAL=!VAL:~0,-1!" & goto :TrimTrail
+    endlocal & set "%~1=%VAL%"
     exit /b 0
 
-:install_fail
-    echo [WARN] Failed to install !PKG!.
-    echo [FAIL] !PKG! >> "%LOG_FILE%"
-    endlocal & set /a CNT_FAIL+=1 & set "FAILED_LIST=%FAILED_LIST% !PKG!"
+:HandleItem
+    setlocal EnableDelayedExpansion
+    set "APP_ID=%~1"
+    set "P2=%~2"
+    set "P3=%~3"
+    set "APP_SRC=winget"
+    set "APP_NAME=%APP_ID%"
+
+    if defined P3 (
+        if /i "!P2!"=="msstore" set "APP_SRC=msstore"
+        set "APP_NAME=!P3!"
+    ) else if defined P2 (
+        if /i "!P2!"=="msstore" (
+            set "APP_SRC=msstore"
+        ) else if /i not "!P2!"=="winget" (
+            set "APP_NAME=!P2!"
+        )
+    )
+
+    set /a "NEW_TOTAL=%CNT_TOTAL%+1"
+    echo ---------------------------------------------------
+    echo [INSTALL] !APP_ID! [!APP_SRC!]
+    echo ---------------------------------------------------
+    echo [INSTALL] !APP_ID! [!APP_SRC!] >> "%LOG_FILE%"
+
+    set "NEW_TG=%TG_FOUND%"
+    echo !APP_ID! | findstr /i "telegram" >nul 2>&1
+    if not errorlevel 1 set "NEW_TG=1"
+
+    set "FOUND=0"
+    for /f "delims=" %%O in ('winget list --id "!APP_ID!" --source "!APP_SRC!" %WINGET_SOURCE_AGREE% --disable-interactivity 2^>nul') do (
+        echo %%O | findstr /i /c:"!APP_ID!" >nul 2>&1
+        if not errorlevel 1 set "FOUND=1"
+    )
+
+    if "!FOUND!"=="1" (
+        echo [SKIP] !APP_ID! already installed.
+        echo [SKIP] !APP_ID! [!APP_SRC!] >> "%LOG_FILE%"
+        set /a "NEW_SKIP=%CNT_SKIP%+1"
+        for /f "delims=" %%R in ("!NEW_TOTAL!|!CNT_OK!|!NEW_SKIP!|%CNT_FAIL%|!NEW_TG!|%FAILED_LIST%") do (
+            endlocal
+            for /f "tokens=1-6 delims=|" %%a in ("%%R") do (
+                set "CNT_TOTAL=%%a"
+                set "CNT_OK=%%b"
+                set "CNT_SKIP=%%c"
+                set "CNT_FAIL=%%d"
+                set "TG_FOUND=%%e"
+                set "FAILED_LIST=%%f"
+            )
+        )
+        exit /b 0
+    )
+
+    winget install --id "!APP_ID!" --source "!APP_SRC!" --silent %WINGET_PKG_AGREE% %WINGET_SOURCE_AGREE% --disable-interactivity >> "%LOG_FILE%" 2>&1
+    if not errorlevel 1 (
+        echo [OK] !APP_ID! installed.
+        echo [OK] !APP_ID! [!APP_SRC!] >> "%LOG_FILE%"
+        set /a "NEW_OK=%CNT_OK%+1"
+        for /f "delims=" %%R in ("!NEW_TOTAL!|!NEW_OK!|%CNT_SKIP%|%CNT_FAIL%|!NEW_TG!|%FAILED_LIST%") do (
+            endlocal
+            for /f "tokens=1-6 delims=|" %%a in ("%%R") do (
+                set "CNT_TOTAL=%%a"
+                set "CNT_OK=%%b"
+                set "CNT_SKIP=%%c"
+                set "CNT_FAIL=%%d"
+                set "TG_FOUND=%%e"
+                set "FAILED_LIST=%%f"
+            )
+        )
+        exit /b 0
+    )
+
+    winget list --id "!APP_ID!" --source "!APP_SRC!" %WINGET_SOURCE_AGREE% --disable-interactivity >nul 2>&1
+    if not errorlevel 1 (
+        echo [SKIP] !APP_ID! already installed ^(!APP_SRC!, verified^).
+        echo [SKIP] !APP_ID! [!APP_SRC!] >> "%LOG_FILE%"
+        set /a "NEW_SKIP=%CNT_SKIP%+1"
+        for /f "delims=" %%R in ("!NEW_TOTAL!|%CNT_OK%|!NEW_SKIP!|%CNT_FAIL%|!NEW_TG!|%FAILED_LIST%") do (
+            endlocal
+            for /f "tokens=1-6 delims=|" %%a in ("%%R") do (
+                set "CNT_TOTAL=%%a"
+                set "CNT_OK=%%b"
+                set "CNT_SKIP=%%c"
+                set "CNT_FAIL=%%d"
+                set "TG_FOUND=%%e"
+                set "FAILED_LIST=%%f"
+            )
+        )
+        exit /b 0
+    )
+
+    echo [WARN] Failed to install !APP_ID! ^(!APP_SRC!^).
+    echo [FAIL] !APP_ID! [!APP_SRC!] >> "%LOG_FILE%"
+    set /a "NEW_FAIL=%CNT_FAIL%+1"
+    if defined FAILED_LIST (
+        set "NEW_FAILED=%FAILED_LIST% !APP_ID!"
+    ) else (
+        set "NEW_FAILED=!APP_ID!"
+    )
+    for /f "delims=" %%R in ("!NEW_TOTAL!|%CNT_OK%|%CNT_SKIP%|!NEW_FAIL!|!NEW_TG!|!NEW_FAILED!") do (
+        endlocal
+        for /f "tokens=1-6 delims=|" %%a in ("%%R") do (
+            set "CNT_TOTAL=%%a"
+            set "CNT_OK=%%b"
+            set "CNT_SKIP=%%c"
+            set "CNT_FAIL=%%d"
+            set "TG_FOUND=%%e"
+            set "FAILED_LIST=%%f"
+        )
+    )
     exit /b 1
 
 :after_loop
@@ -160,23 +232,22 @@ echo   Total     : %CNT_TOTAL%
 echo   Installed : %CNT_OK%
 echo   Skipped   : %CNT_SKIP%
 echo   Failed    : %CNT_FAIL%
-if not "%FAILED_LIST%"=="" echo   Failed list:%FAILED_LIST%
+if defined FAILED_LIST echo   Failed list: %FAILED_LIST%
 echo   Log file  : %LOG_FILE%
 echo ===================================================
 echo.
 
-echo =================================================== >> "%LOG_FILE%"
-echo   SUMMARY >> "%LOG_FILE%"
-echo   Total     : %CNT_TOTAL% >> "%LOG_FILE%"
-echo   Installed : %CNT_OK% >> "%LOG_FILE%"
-echo   Skipped   : %CNT_SKIP% >> "%LOG_FILE%"
-echo   Failed    : %CNT_FAIL% >> "%LOG_FILE%"
-if not "%FAILED_LIST%"=="" echo   Failed list:%FAILED_LIST% >> "%LOG_FILE%"
-echo =================================================== >> "%LOG_FILE%"
-echo   Session ended at %date% %time% >> "%LOG_FILE%"
+>> "%LOG_FILE%" echo ===================================================
+>> "%LOG_FILE%" echo   SUMMARY
+>> "%LOG_FILE%" echo   Total     : %CNT_TOTAL%
+>> "%LOG_FILE%" echo   Installed : %CNT_OK%
+>> "%LOG_FILE%" echo   Skipped   : %CNT_SKIP%
+>> "%LOG_FILE%" echo   Failed    : %CNT_FAIL%
+if defined FAILED_LIST >> "%LOG_FILE%" echo   Failed list: %FAILED_LIST%
+>> "%LOG_FILE%" echo ===================================================
+>> "%LOG_FILE%" echo   Session ended at %date% %time%
 
 if "%TG_FOUND%"=="0" goto :tg_done
-
 echo.
 echo ===================================================
 echo   TgWsProxy setup
@@ -184,7 +255,7 @@ echo ===================================================
 
 if not exist "%TG_SRC%" (
     echo [WARN] Source file not found: %TG_SRC%
-    echo [WARN] Source file not found >> "%LOG_FILE%"
+    echo [WARN] Source file not found: %TG_SRC% >> "%LOG_FILE%"
     goto :tg_done
 )
 
@@ -196,14 +267,21 @@ ping -n 2 127.0.0.1 >nul
 copy /y "%TG_SRC%" "%TG_EXE%" >> "%LOG_FILE%" 2>&1
 if errorlevel 1 (
     echo [ERROR] Copy failed: %TG_EXE%
+    echo [ERROR] Copy failed: %TG_EXE% >> "%LOG_FILE%"
     goto :tg_done
 )
 
 schtasks /query /tn "%TG_TASK%" >nul 2>&1
-if !errorLevel! equ 0 schtasks /delete /tn "%TG_TASK%" /f >nul 2>&1
+if not errorlevel 1 schtasks /delete /tn "%TG_TASK%" /f >> "%LOG_FILE%" 2>&1
 
 schtasks /create /tn "%TG_TASK%" /tr "\"%TG_EXE%\"" /sc onlogon /rl highest /f >> "%LOG_FILE%" 2>&1
-if !errorLevel! equ 0 echo [OK] Autostart task created.
+if not errorlevel 1 (
+    echo [OK] Autostart task created.
+    echo [OK] Autostart task created. >> "%LOG_FILE%"
+) else (
+    echo [WARN] Failed to create autostart task.
+    echo [WARN] Failed to create autostart task. >> "%LOG_FILE%"
+)
 
 start "" /b "%TG_EXE%"
 echo [OK] TgWsProxy launched.
